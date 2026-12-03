@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { blankLine, costingTotals } from './costing';
-import { marginBreakdown, marginReferenceValue } from '../marginReference';
+import { blankLine, costingTotals, costingWarnings } from './costing';
+import { marginAnalysis, marginTargetsFrom, marginWarnings } from '../marginReference';
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), days: [] as unknown[], audit: vi.fn() }));
 vi.mock('@lovable.dev/mcp-js', () => ({ defineTool: (tool: unknown) => tool, ToolError: class extends Error {} }));
@@ -16,7 +16,7 @@ vi.mock('./travelPlan', () => ({ loadPlan: async () => ({ plan: { days: [{ day_n
 vi.mock('./costing', async (importOriginal) => ({
   ...await importOriginal<typeof import('./costing')>(),
   loadCosting: async () => mocks.days,
-  loadMarginReference: async () => 20,
+  loadMarginTargets: async () => ({ accommodation_markup: 15, itinerary_markup: 30 }),
   saveCostingDay: mocks.save,
   paymentsSummary: async () => 0,
 }));
@@ -33,7 +33,7 @@ describe('margin is advisory for every lead', () => {
     const result = await run(upsert, { lines: [{ day_number: 0, description: 'Hotel', price_adults: 100, margin_percent: 10 }] });
     expect(mocks.save).toHaveBeenCalledOnce();
     expect(result.structuredContent.totals.margin_percent).toBe(9.09);
-    expect(result.structuredContent.warnings).toHaveLength(1);
+    expect(result.structuredContent.warnings).toHaveLength(2);
   });
 
   it('accepts legacy allow_below_min_margin=true without a reason', async () => {
@@ -46,7 +46,7 @@ describe('margin is advisory for every lead', () => {
     const result = await run(validate, {});
     expect(result.structuredContent.ready).toBe(true);
     expect(result.structuredContent.inconsistencies).toEqual([]);
-    expect(result.structuredContent.warnings).toHaveLength(1);
+    expect(result.structuredContent.warnings).toHaveLength(2);
   });
 
   it('preserves CEO approval strictly above €8000 even with low margin', () => {
@@ -55,17 +55,34 @@ describe('margin is advisory for every lead', () => {
     expect(totals(8000.01).requires_ceo_approval).toBe(true);
   });
 
-  it('separates hotel 10% markup and other services 30%, excluding optional and deleted lines', () => {
-    const parts = marginBreakdown([
-      { day: 0, items: [blankLine({ priceAdults: 100, marginPercent: 10 })] },
-      { day: 1, items: [blankLine({ priceAdults: 100, marginPercent: 30 }), blankLine({ priceAdults: 900, marginPercent: 0, status: 'opcionais' }), blankLine({ priceAdults: 900, marginPercent: 0, status: 'eliminar' })] },
-    ]);
-    expect(parts.accommodation_percent).toBeCloseTo(9.09, 2);
-    expect(parts.other_services_percent).toBeCloseTo(23.08, 2);
+  it('YT5233: hotels at 15% and itinerary at 30% give expected profit 4162.18 with no warning', () => {
+    const days = [
+      { day_number: 0, title: 'Alojamentos', items: [blankLine({ priceAdults: 6987.84, marginPercent: 15 }), blankLine({ priceAdults: 1638.94, marginPercent: 0, status: 'opcionais' })] },
+      { day_number: 1, title: 'Porto', items: [blankLine({ priceAdults: 10380, marginPercent: 30 })] },
+    ];
+    const t = costingTotals(days);
+    expect(t.net_eur).toBe(17367.84);
+    expect(t.pvp_eur).toBe(21530.02);
+    expect(t.profit_eur).toBe(4162.18);
+    expect(t.expected_profit_eur).toBe(4162.18);
+    expect(t.combined_margin_percent).toBe(19.33);
+    expect(t.targets).toEqual({ accommodation_markup: 15, itinerary_markup: 30 });
+    expect(costingWarnings(days, t.targets)).toEqual([]);
   });
 
-  it('uses the configured advisory reference rather than the fallback 20%', () => {
-    expect(marginReferenceValue('25')).toBe(25);
-    expect(costingTotals([], marginReferenceValue('25')).min_margin_percent).toBe(25);
+  it('warns on a hotel line below 15% and profit below expected, never on combined margin alone', () => {
+    const days = [{ day: 0, items: [blankLine({ description: 'Hotel', priceAdults: 100, marginPercent: 10 })] }, { day: 1, items: [blankLine({ priceAdults: 100, marginPercent: 30 })] }];
+    const w = marginWarnings(days);
+    expect(w).toHaveLength(2);
+    expect(marginAnalysis(days).profit_vs_expected_eur).toBe(-5);
+  });
+
+  it('itinerary line at 25% is below the 30% target', () => {
+    expect(marginWarnings([{ day: 2, items: [blankLine({ priceAdults: 100, marginPercent: 25 })] }])).toHaveLength(2);
+  });
+
+  it('uses configured targets with 15/30 defaults', () => {
+    expect(marginTargetsFrom([])).toEqual({ accommodation_markup: 15, itinerary_markup: 30 });
+    expect(marginTargetsFrom([{ key: 'accommodation_markup_target', value: '12' }]).accommodation_markup).toBe(12);
   });
 });

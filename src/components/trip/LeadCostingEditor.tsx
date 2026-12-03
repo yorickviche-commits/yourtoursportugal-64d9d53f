@@ -20,8 +20,8 @@ import SupplierExperiencePicker, { type PickedExperience } from './SupplierExper
 import CostingSmartImportDialog, { type ImportedCostRow } from './CostingSmartImportDialog';
 import type { PlannerDay, PeriodKey } from './TravelPlannerEditor';
 import { eur, num2 } from '@/lib/money';
-import { useMarginReference } from '@/hooks/useMarginReference';
-import { lowMarginWarning, marginBreakdown, marginReferenceValue } from '@/lib/marginReference';
+import { useMarginTargets } from '@/hooks/useMarginReference';
+import { DEFAULT_MARGIN_TARGETS, lineBelowTarget, lineTarget, marginAnalysis } from '@/lib/marginReference';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 // ─── Types ───────────────────────────────────────────
@@ -282,7 +282,7 @@ interface LeadCostingEditorProps {
 
 // ─── Component ───────────────────────────────────────
 const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays, pax, paxChildren, destination, leadId, leadCode, clientName, startDate, endDate, pvpOverride: pvpOverrideProp, onPvpOverrideChange, version = 0, templateMode = false }: LeadCostingEditorProps) => {
-  const { data: configuredReference } = useMarginReference();
+  const { data: marginTargets = DEFAULT_MARGIN_TARGETS } = useMarginTargets();
   const [expandedDays, setExpandedDays] = useState<number[]>(costingDays.length > 0 ? costingDays.map(d => d.day) : []);
   const [autoFilling, setAutoFilling] = useState(false);
   const [payLinkOpen, setPayLinkOpen] = useState(false);
@@ -612,8 +612,13 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
   const grandProfit = grandPVP - grandNet;
   const grandMargin = grandNet > 0 ? (grandProfit / grandNet) * 100 : 0;
   const pvpPerPax = totalPax > 0 ? grandPVP / totalPax : 0;
-  const marginNotice = lowMarginWarning(grandNet, grandPVP, marginReferenceValue(configuredReference));
-  const marginParts = marginBreakdown(costingDays);
+  const marginParts = marginAnalysis(costingDays, marginTargets);
+  const profitVsExpected = grandProfit - marginParts.expected_profit_eur;
+  const combinedMargin = grandPVP > 0 ? (grandProfit / grandPVP) * 100 : 0;
+  const linesBelowTarget = costingDays.reduce((n, d) => n + d.items.filter(i => i.status !== 'opcionais' && lineBelowTarget(d, i, marginTargets)).length, 0);
+  const profitNotice = grandNet > 0 && profitVsExpected < -0.005
+    ? `Lucro real ${eur(grandProfit)} abaixo do lucro esperado ${eur(marginParts.expected_profit_eur)} (${eur(profitVsExpected)}).`
+    : null;
 
   // Local edit buffers for the totals row
   const [editMargin, setEditMargin] = useState<string>('');
@@ -870,7 +875,7 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
                                       </td>
                                       <td className="px-1 py-1 text-center text-xs font-semibold">{eur(item.netTotal)}</td>
                                       <td className="px-1 py-1">
-                                        <Input className="h-7 text-xs text-center border-0 bg-transparent shadow-none focus-visible:ring-1 px-1" type="number" defaultValue={item.marginPercent} onBlur={e => updateItem(dayIdx, itemIdx, { marginPercent: Number(e.target.value) })} />
+                                        <Input className={`h-7 text-xs text-center border-0 shadow-none focus-visible:ring-1 px-1 ${lineBelowTarget(day, item, marginTargets) ? 'bg-warning-muted text-warning-foreground' : 'bg-transparent'}`} title={lineBelowTarget(day, item, marginTargets) ? `Abaixo do alvo de ${lineTarget(day, marginTargets)}% (apenas alerta)` : undefined} type="number" defaultValue={item.marginPercent} onBlur={e => updateItem(dayIdx, itemIdx, { marginPercent: Number(e.target.value) })} />
                                       </td>
                                       <td className="px-1 py-1 text-center text-xs font-medium">{num2(item.pvpTotal)}</td>
                                       <td className="px-1 py-1 text-center text-xs font-medium text-[hsl(var(--success))]">{num2(item.profit)}</td>
@@ -1075,14 +1080,10 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
 
 
       {/* Grand Totals — editable & dynamic (NET read-only) */}
-      {marginNotice && (
+      {(profitNotice || linesBelowTarget > 0) && (
         <div role="status" className="border border-warning/40 bg-warning-muted text-warning-foreground rounded-md p-3 text-xs space-y-1">
-          <p>⚠️ {marginNotice}</p>
-          <p className="text-muted-foreground">
-            Margem sobre PVP · Alojamentos: {marginParts.accommodation_percent == null ? '—' : `${marginParts.accommodation_percent.toFixed(1)}%`}
-            {' · '}Restantes serviços: {marginParts.other_services_percent == null ? '—' : `${marginParts.other_services_percent.toFixed(1)}%`}
-            {pvpOverride != null && ' · Por serviço antes do ajuste manual do PVP total.'}
-          </p>
+          {profitNotice && <p>⚠️ {profitNotice}</p>}
+          {linesBelowTarget > 0 && <p>⚠️ {linesBelowTarget} linha(s) com markup abaixo do alvo da categoria (Alojamento {marginTargets.accommodation_markup}% · Itinerário {marginTargets.itinerary_markup}%). Apenas alerta.</p>}
         </div>
       )}
       {activeItems.length > 0 && (
@@ -1141,6 +1142,24 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
                 disabled={totalPax <= 0}
               />
               <p className="text-[9px] text-muted-foreground">{totalPax} pax</p>
+            </div>
+          </div>
+          <div className="mt-3 pt-3 border-t grid gap-2 sm:grid-cols-2 text-xs">
+            {([
+              ['Alojamento', marginParts.accommodation_net, marginParts.accommodation_pvp, marginParts.accommodation_markup_percent, marginTargets.accommodation_markup],
+              ['Itinerário & Experiências', marginParts.itinerary_net, marginParts.itinerary_pvp, marginParts.itinerary_markup_percent, marginTargets.itinerary_markup],
+            ] as const).map(([label, n, p, m, t]) => (
+              <div key={label} className="rounded-md bg-muted/40 p-2">
+                <p className="font-semibold">{label} <span className="text-muted-foreground font-normal">· alvo {t}%</span></p>
+                <p className="text-muted-foreground">NET {eur(n)} · PVP {eur(p)} · markup médio {m == null ? '—' : `${m.toFixed(1)}%`}</p>
+              </div>
+            ))}
+            <div className="rounded-md bg-muted/40 p-2 sm:col-span-2 flex flex-wrap gap-x-4 gap-y-1">
+              <span>Total NET {eur(grandNet)} · PVP {eur(grandPVP)}</span>
+              <span className={profitNotice ? 'text-warning-foreground font-semibold' : 'text-[hsl(var(--success))] font-semibold'}>
+                Lucro real {eur(grandProfit)} vs esperado {eur(marginParts.expected_profit_eur)} ({profitVsExpected >= 0 ? '+' : ''}{eur(profitVsExpected)})
+              </span>
+              <span className="text-muted-foreground">Margem combinada {combinedMargin.toFixed(2)}% sobre PVP (informativa)</span>
             </div>
           </div>
           {pvpOverride != null && (

@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { leadLabel, liveVersion, resolveLead } from "../lead";
-import { costingTotals, loadCosting, loadMarginReference, marginWarning, paymentsSummary } from "../costing";
+import { costingTotals, loadCosting, loadMarginTargets, costingWarnings, paymentsSummary } from "../costing";
 import { loadPlan, planWarnings } from "../travelPlan";
 
 const days = (from?: string | null, to?: string | null) => {
@@ -69,8 +69,10 @@ export default defineTool({
 
     const costing = await loadCosting(supabase, lead, ver);
     const lines = costing.flatMap((d) => d.items);
-    const totals = costingTotals(costing, await loadMarginReference(supabase));
-    const warning = marginWarning(totals);
+    const targets = await loadMarginTargets(supabase);
+    const totals = costingTotals(costing, targets);
+    const marginWarns = costingWarnings(costing, targets);
+    const warning = marginWarns.length ? marginWarns.join(" ") : null;
     if (!lines.length) missing.push("costing (no lines yet)");
     const unpriced = lines.filter((i) => !i.priceAdults).length;
     if (unpriced) inconsistencies.push(`${unpriced} costing lines without a net rate`);
@@ -97,7 +99,7 @@ export default defineTool({
       ready: missing.length === 0 && inconsistencies.length === 0,
       missing_fields: missing,
       inconsistencies,
-      warnings: warning ? [warning] : [],
+      warnings: marginWarns,
       plan_warnings: planWarnings(plan),
       costing: { ...totals, deposited_eur: deposited, outstanding_eur: Math.round((totals.pvp_eur - deposited) * 100) / 100 },
       to_advance_stage: nextStage,

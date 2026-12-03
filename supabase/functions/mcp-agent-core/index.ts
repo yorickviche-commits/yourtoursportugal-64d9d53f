@@ -3,10 +3,10 @@
 // supabase function: mcp-agent-core
 // Bundled from src/lib/mcp/agent-entry.ts by @lovable.dev/mcp-js.
 // src/lib/mcp/agent-entry.ts
-import { auth, defineMcp, ToolError as ToolError59 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { auth, defineMcp, ToolError as ToolError59 } from "npm:@lovable.dev/mcp-js@0.26.1";
 
 // src/lib/mcp/tools/list-leads.ts
-import { defineTool, ToolError as ToolError4 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool, ToolError as ToolError4 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/supabase.ts
@@ -59,13 +59,13 @@ function supabaseForUser(ctx) {
 }
 
 // src/lib/mcp/lead.ts
-import { ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError3 } from "npm:@lovable.dev/mcp-js@0.26.1";
 
 // src/lib/mcp/agent.ts
-import { ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError2 } from "npm:@lovable.dev/mcp-js@0.26.1";
 
 // src/lib/mcp/versions.ts
-import { ToolError } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError } from "npm:@lovable.dev/mcp-js@0.26.1";
 
 // src/lib/proposalSlug.ts
 var MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -446,7 +446,7 @@ var list_leads_default = defineTool({
 });
 
 // src/lib/mcp/tools/get-lead.ts
-import { defineTool as defineTool2, ToolError as ToolError5 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool2, ToolError as ToolError5 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z2 } from "npm:zod@^3.25.76";
 var get_lead_default = defineTool2({
   name: "get_lead",
@@ -484,7 +484,7 @@ var get_lead_default = defineTool2({
 });
 
 // src/lib/mcp/tools/list-upcoming-trips.ts
-import { defineTool as defineTool3, ToolError as ToolError6 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool3, ToolError as ToolError6 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z3 } from "npm:zod@^3.25.76";
 var list_upcoming_trips_default = defineTool3({
   name: "list_upcoming_trips",
@@ -516,7 +516,7 @@ var list_upcoming_trips_default = defineTool3({
 });
 
 // src/lib/mcp/tools/list-tasks.ts
-import { defineTool as defineTool4, ToolError as ToolError7 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool4, ToolError as ToolError7 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z4 } from "npm:zod@^3.25.76";
 var list_tasks_default = defineTool4({
   name: "list_tasks",
@@ -548,7 +548,7 @@ var list_tasks_default = defineTool4({
 });
 
 // src/lib/mcp/tools/create-task.ts
-import { defineTool as defineTool5, ToolError as ToolError8 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool5, ToolError as ToolError8 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z5 } from "npm:zod@^3.25.76";
 var create_task_default = defineTool5({
   name: "create_task",
@@ -606,7 +606,7 @@ var create_task_default = defineTool5({
 });
 
 // src/lib/mcp/tools/update-task.ts
-import { defineTool as defineTool6, ToolError as ToolError9 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool6, ToolError as ToolError9 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z6 } from "npm:zod@^3.25.76";
 var update_task_default = defineTool6({
   name: "update_task",
@@ -648,7 +648,7 @@ var update_task_default = defineTool6({
 });
 
 // src/lib/mcp/tools/list-lead-stages.ts
-import { defineTool as defineTool7, ToolError as ToolError10 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool7, ToolError as ToolError10 } from "npm:@lovable.dev/mcp-js@0.26.1";
 var list_lead_stages_default = defineTool7({
   name: "list_lead_stages",
   title: "List lead stages",
@@ -666,7 +666,7 @@ var list_lead_stages_default = defineTool7({
 });
 
 // src/lib/mcp/tools/list-regions.ts
-import { defineTool as defineTool8, ToolError as ToolError11 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool8, ToolError as ToolError11 } from "npm:@lovable.dev/mcp-js@0.26.1";
 var list_regions_default = defineTool8({
   name: "list_regions",
   title: "List regions (Portugal + Spain)",
@@ -693,7 +693,7 @@ var list_regions_default = defineTool8({
 });
 
 // src/lib/mcp/tools/update-lead-stage.ts
-import { defineTool as defineTool9, ToolError as ToolError12 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool9, ToolError as ToolError12 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z7 } from "npm:zod@^3.25.76";
 var update_lead_stage_default = defineTool9({
   name: "update_lead_stage",
@@ -758,7 +758,7 @@ var update_lead_stage_default = defineTool9({
 });
 
 // src/lib/mcp/tools/assign-lead-agents.ts
-import { defineTool as defineTool10, ToolError as ToolError13 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool10, ToolError as ToolError13 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z8 } from "npm:zod@^3.25.76";
 var assign_lead_agents_default = defineTool10({
   name: "assign_lead_agents",
@@ -822,7 +822,7 @@ var assign_lead_agents_default = defineTool10({
 });
 
 // src/lib/mcp/tools/update-lead-general-data.ts
-import { defineTool as defineTool11, ToolError as ToolError14 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool11, ToolError as ToolError14 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z9 } from "npm:zod@^3.25.76";
 
 // src/lib/participantsLabel.ts
@@ -953,7 +953,7 @@ var update_lead_general_data_default = defineTool11({
 });
 
 // src/lib/mcp/tools/add-lead-note.ts
-import { defineTool as defineTool12, ToolError as ToolError15 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool12, ToolError as ToolError15 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z10 } from "npm:zod@^3.25.76";
 var add_lead_note_default = defineTool12({
   name: "add_lead_note",
@@ -990,7 +990,7 @@ var add_lead_note_default = defineTool12({
 });
 
 // src/lib/mcp/tools/get-travel-plan.ts
-import { defineTool as defineTool13, ToolError as ToolError16 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool13, ToolError as ToolError16 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z11 } from "npm:zod@^3.25.76";
 var strip = (s) => String(s ?? "").replace(/\*\*/g, "").trim();
 var get_travel_plan_default = defineTool13({
@@ -1055,7 +1055,7 @@ var get_travel_plan_default = defineTool13({
 });
 
 // src/lib/mcp/tools/export-travel-plan-pdf.ts
-import { defineTool as defineTool14, ToolError as ToolError17 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool14, ToolError as ToolError17 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z12 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/pdf.ts
@@ -1870,11 +1870,11 @@ var export_travel_plan_pdf_default = defineTool14({
 });
 
 // src/lib/mcp/tools/list-pending-approvals.ts
-import { defineTool as defineTool15, ToolError as ToolError19 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool15, ToolError as ToolError19 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z13 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/queue.ts
-import { ToolError as ToolError18 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError18 } from "npm:@lovable.dev/mcp-js@0.26.1";
 async function enqueueAction(supabase, ctx, lead6, args) {
   const key = `${args.type}:${lead6.id}:${args.idempotencyKey}`;
   const find = async () => {
@@ -1955,7 +1955,7 @@ var list_pending_approvals_default = defineTool15({
 });
 
 // src/lib/mcp/tools/get-approval-status.ts
-import { defineTool as defineTool16, ToolError as ToolError20 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool16, ToolError as ToolError20 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z14 } from "npm:zod@^3.25.76";
 var get_approval_status_default = defineTool16({
   name: "get_approval_status",
@@ -1978,11 +1978,11 @@ var get_approval_status_default = defineTool16({
 });
 
 // src/lib/mcp/tools/get-costing.ts
-import { defineTool as defineTool17, ToolError as ToolError22 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool17, ToolError as ToolError22 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z15 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/costing.ts
-import { ToolError as ToolError21 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError21 } from "npm:@lovable.dev/mcp-js@0.26.1";
 
 // src/lib/businessConfig.ts
 var BUSINESS_CONFIG = {
@@ -1993,14 +1993,67 @@ var BUSINESS_CONFIG = {
 };
 
 // src/lib/marginReference.ts
-function marginReferenceValue(value) {
+var DEFAULT_MARGIN_TARGETS = { accommodation_markup: 15, itinerary_markup: 30 };
+var MARGIN_TARGET_KEYS = { accommodation_markup: "accommodation_markup_target", itinerary_markup: "itinerary_markup_target" };
+function targetValue(value, fallback) {
   const parsed = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : BUSINESS_CONFIG.MIN_MARGIN_PERCENT;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
 }
-function lowMarginWarning(net, pvp, reference) {
-  const margin = pvp > 0 ? (pvp - net) / pvp * 100 : 0;
-  if (pvp <= 0 || margin >= reference) return null;
-  return `Margem total ${margin.toFixed(1)}% abaixo da refer\xEAncia de ${reference}% \u2014 verificar (normal se houver hot\xE9is a 10\u201315%).`;
+function marginTargetsFrom(rows) {
+  const get = (k) => rows?.find((r) => r.key === k)?.value;
+  return {
+    accommodation_markup: targetValue(get(MARGIN_TARGET_KEYS.accommodation_markup), DEFAULT_MARGIN_TARGETS.accommodation_markup),
+    itinerary_markup: targetValue(get(MARGIN_TARGET_KEYS.itinerary_markup), DEFAULT_MARGIN_TARGETS.itinerary_markup)
+  };
+}
+var dayNo = (d) => d.day ?? d.day_number ?? 1;
+var isAccommodationBlock = (d) => dayNo(d) === 0;
+var lineTarget = (d, t) => isAccommodationBlock(d) ? t.accommodation_markup : t.itinerary_markup;
+var r2 = (n) => Math.round(n * 100) / 100;
+function marginAnalysis(days2, targets = DEFAULT_MARGIN_TARGETS, optional = false) {
+  const acc = { net: 0, pvp: 0 }, itin = { net: 0, pvp: 0 };
+  for (const day of days2) for (const item of day.items) {
+    if (item.status === "eliminar" || item.status === "opcionais" !== optional) continue;
+    const b = isAccommodationBlock(day) ? acc : itin;
+    b.net += item.netTotal;
+    b.pvp += item.pvpTotal;
+  }
+  const markup = (b) => b.net > 0 ? r2((b.pvp - b.net) / b.net * 100) : null;
+  const net = acc.net + itin.net, pvp = acc.pvp + itin.pvp;
+  const expected = acc.net * targets.accommodation_markup / 100 + itin.net * targets.itinerary_markup / 100;
+  return {
+    accommodation_net: r2(acc.net),
+    accommodation_pvp: r2(acc.pvp),
+    accommodation_markup_percent: markup(acc),
+    itinerary_net: r2(itin.net),
+    itinerary_pvp: r2(itin.pvp),
+    itinerary_markup_percent: markup(itin),
+    net_eur: r2(net),
+    pvp_eur: r2(pvp),
+    expected_profit_eur: r2(expected),
+    profit_eur: r2(pvp - net),
+    profit_vs_expected_eur: r2(pvp - net - expected),
+    combined_margin_percent: pvp > 0 ? r2((pvp - net) / pvp * 100) : 0,
+    targets: { ...targets }
+  };
+}
+function lineBelowTarget(day, item, t) {
+  if (item.status === "eliminar" || item.netTotal <= 0) return false;
+  return item.marginPercent < lineTarget(day, t) - 5e-3;
+}
+function marginWarnings(days2, t = DEFAULT_MARGIN_TARGETS) {
+  const out = [];
+  for (const day of days2) for (const item of day.items) if (lineBelowTarget(day, item, t)) {
+    const cat = isAccommodationBlock(day) ? "Alojamento" : `Dia ${dayNo(day)}`;
+    out.push(`${cat} \xB7 "${item.description || "linha"}": markup ${item.marginPercent}% abaixo do alvo de ${lineTarget(day, t)}%.`);
+  }
+  const p = profitWarning(marginAnalysis(days2, t));
+  if (p) out.push(p);
+  return out;
+}
+function profitWarning(a) {
+  if (a.net_eur <= 0 || a.profit_vs_expected_eur >= -5e-3) return null;
+  return `Lucro ${a.profit_eur.toFixed(2)} \u20AC abaixo do esperado ${a.expected_profit_eur.toFixed(2)} \u20AC (${a.profit_vs_expected_eur.toFixed(2)} \u20AC).`;
 }
 
 // src/lib/mcp/costing.ts
@@ -2059,32 +2112,34 @@ async function saveCostingDay(supabase, lead6, version, day) {
   const { error } = existing ? await supabase.from("lead_costing_data").update(payload).eq("id", existing.id) : await supabase.from("lead_costing_data").insert(payload);
   if (error) throw new ToolError21(error.message);
 }
-var counts = (days2, optional) => days2.flatMap((d) => d.items).filter(
-  (i) => optional ? i.status === "opcionais" : i.status !== "opcionais" && i.status !== "eliminar"
-);
-function costingTotals(days2, reference = BUSINESS_CONFIG.MIN_MARGIN_PERCENT) {
-  const base = counts(days2, false);
-  const net = base.reduce((s, i) => s + i.netTotal, 0);
-  const pvp = base.reduce((s, i) => s + i.pvpTotal, 0);
-  const optionals = counts(days2, true).reduce((s, i) => s + i.pvpTotal, 0);
-  const round = (n) => Math.round(n * 100) / 100;
+function costingTotals(days2, targets = DEFAULT_MARGIN_TARGETS) {
+  const a = marginAnalysis(days2, targets);
+  const o = marginAnalysis(days2, targets, true);
   return {
-    net_eur: round(net),
-    pvp_eur: round(pvp),
-    profit_eur: round(pvp - net),
-    margin_percent: pvp > 0 ? round((pvp - net) / pvp * 100) : 0,
-    optionals_pvp_eur: round(optionals),
-    requires_ceo_approval: pvp > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
-    ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
-    min_margin_percent: reference
+    net_eur: a.net_eur,
+    pvp_eur: a.pvp_eur,
+    profit_eur: a.profit_eur,
+    margin_percent: a.combined_margin_percent,
+    combined_margin_percent: a.combined_margin_percent,
+    accommodation_net: a.accommodation_net,
+    accommodation_pvp: a.accommodation_pvp,
+    itinerary_net: a.itinerary_net,
+    itinerary_pvp: a.itinerary_pvp,
+    expected_profit_eur: a.expected_profit_eur,
+    profit_vs_expected_eur: a.profit_vs_expected_eur,
+    targets: a.targets,
+    optionals_pvp_eur: o.pvp_eur,
+    optionals: { accommodation_net: o.accommodation_net, accommodation_pvp: o.accommodation_pvp, itinerary_net: o.itinerary_net, itinerary_pvp: o.itinerary_pvp, expected_profit_eur: o.expected_profit_eur, profit_eur: o.profit_eur, profit_vs_expected_eur: o.profit_vs_expected_eur },
+    requires_ceo_approval: a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
+    ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR
   };
 }
-async function loadMarginReference(supabase) {
-  const { data } = await supabase.from("system_settings").select("value").eq("category", "operations").eq("key", "minimum_margin_threshold").maybeSingle();
-  return marginReferenceValue(data?.value);
+async function loadMarginTargets(supabase) {
+  const { data } = await supabase.from("system_settings").select("key, value").eq("category", "operations").in("key", Object.values(MARGIN_TARGET_KEYS));
+  return marginTargetsFrom(data);
 }
-function marginWarning(totals) {
-  return lowMarginWarning(totals.net_eur, totals.pvp_eur, totals.min_margin_percent);
+function costingWarnings(days2, targets) {
+  return marginWarnings(days2.map((d) => ({ ...d, items: d.items.filter((i) => i.status !== "opcionais") })), targets);
 }
 async function paymentsSummary(supabase, lead6) {
   const { data } = await supabase.from("lead_payments").select("amount").eq("lead_id", lead6.id);
@@ -2096,7 +2151,7 @@ async function paymentsSummary(supabase, lead6) {
 var get_costing_default = defineTool17({
   name: "get_costing",
   title: "Get costing",
-  description: "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals, margin, total YT, deposited and outstanding. Day 0 is the accommodation block.",
+  description: "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals (accommodation vs itinerary net/PVP, expected profit by category targets, profit vs expected, informative combined margin), advisory warnings, total YT, deposited and outstanding. Day 0 is the accommodation block.",
   inputSchema: {
     lead_id: z15.string().optional().describe("Lead uuid."),
     lead_code: z15.string().optional().describe("Lead code such as YT5130."),
@@ -2109,7 +2164,9 @@ var get_costing_default = defineTool17({
     const lead6 = await resolveLead(supabase, { lead_id, lead_code });
     const ver = version ?? liveVersion(lead6);
     const days2 = await loadCosting(supabase, lead6, ver);
-    const totals = costingTotals(days2);
+    const targets = await loadMarginTargets(supabase);
+    const totals = costingTotals(days2, targets);
+    const warnings = costingWarnings(days2, targets);
     const deposited = await paymentsSummary(supabase, lead6);
     const payload = {
       lead: leadLabel(lead6),
@@ -2142,14 +2199,15 @@ var get_costing_default = defineTool17({
         total_yt_eur: totals.pvp_eur,
         deposited_eur: deposited,
         outstanding_eur: Math.round((totals.pvp_eur - deposited) * 100) / 100
-      }
+      },
+      warnings
     };
     return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }], structuredContent: payload };
   }
 });
 
 // src/lib/mcp/tools/upsert-costing-lines.ts
-import { defineTool as defineTool18, ToolError as ToolError23 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool18, ToolError as ToolError23 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z16 } from "npm:zod@^3.25.76";
 var lineSchema = z16.object({
   day_number: z16.number().int().min(0).describe("Day of the programme (0 = accommodation block)."),
@@ -2168,7 +2226,7 @@ var lineSchema = z16.object({
 var upsert_costing_lines_default = defineTool18({
   name: "upsert_costing_lines",
   title: "Create or update costing lines",
-  description: "Create or update costing lines of a lead, exactly like editing the Custos table in the TCC. Totals and profit are recalculated with the same arithmetic. Low margin never blocks saving: warnings reports margins below the configured reference. CEO approval requirements remain unchanged.",
+  description: "Create or update costing lines of a lead, exactly like editing the Custos table in the TCC. Totals and profit are recalculated with the same arithmetic. Low margin never blocks saving: warnings report lines below their category markup target (accommodation 15%, itinerary 30% by default) and profit below expected; the combined margin is informative only. CEO approval requirements remain unchanged.",
   inputSchema: {
     lead_id: z16.string().optional().describe("Lead uuid."),
     lead_code: z16.string().optional().describe("Lead code such as YT5130."),
@@ -2228,8 +2286,10 @@ var upsert_costing_lines_default = defineTool18({
       }
     }
     const allDays = [...byDay.values()].sort((a, b) => a.day_number - b.day_number);
-    const totals = costingTotals(allDays, await loadMarginReference(supabase));
-    const warning = marginWarning(totals);
+    const targets = await loadMarginTargets(supabase);
+    const totals = costingTotals(allDays, targets);
+    const marginWarns = costingWarnings(allDays, targets);
+    const warning = marginWarns.length ? marginWarns.join(" ") : null;
     for (const dayNumber of touched) {
       const day = byDay.get(dayNumber);
       if (day) await saveCostingDay(supabase, lead6, ver, day);
@@ -2250,7 +2310,7 @@ var upsert_costing_lines_default = defineTool18({
       updated_line_ids: updated,
       totals,
       warning,
-      warnings: warning ? [warning] : [],
+      warnings: marginWarns,
       requires_ceo_approval: totals.requires_ceo_approval,
       note: totals.requires_ceo_approval ? `Total above ${totals.ceo_threshold_eur} EUR \u2014 needs CEO approval before going to the client.` : null
     };
@@ -2259,7 +2319,7 @@ var upsert_costing_lines_default = defineTool18({
 });
 
 // src/lib/mcp/tools/remove-costing-line.ts
-import { defineTool as defineTool19, ToolError as ToolError24 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool19, ToolError as ToolError24 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z17 } from "npm:zod@^3.25.76";
 var remove_costing_line_default = defineTool19({
   name: "remove_costing_line",
@@ -2304,11 +2364,11 @@ var remove_costing_line_default = defineTool19({
 });
 
 // src/lib/mcp/tools/autofill-costing-from-plan.ts
-import { defineTool as defineTool20, ToolError as ToolError26 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool20, ToolError as ToolError26 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z18 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/travelPlan.ts
-import { ToolError as ToolError25 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError25 } from "npm:@lovable.dev/mcp-js@0.26.1";
 var bulletText = (b) => typeof b === "string" ? b : String(b?.text ?? "");
 async function loadPlan(supabase, lead6, version) {
   const { data, error } = await supabase.from("travel_plans").select("id, trip_title, narrative, days, extra_instructions").eq("lead_id", lead6.id).eq("version", version).order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -2532,8 +2592,10 @@ var autofill_costing_from_plan_default = defineTool20({
       }
     }
     for (const day of allDays) await saveCostingDay(supabase, lead6, ver, day);
-    const totals = costingTotals(allDays, await loadMarginReference(supabase));
-    const warning = marginWarning(totals);
+    const targets = await loadMarginTargets(supabase);
+    const totals = costingTotals(allDays, targets);
+    const marginWarns = costingWarnings(allDays, targets);
+    const warning = marginWarns.length ? marginWarns.join(" ") : null;
     await auditLead(
       supabase,
       ctx,
@@ -2550,15 +2612,15 @@ var autofill_costing_from_plan_default = defineTool20({
       lines_priced: filled,
       lines_still_without_price: allDays.flatMap((d) => d.items).filter((i) => !i.priceAdults).length,
       totals,
-      warnings: warning ? [warning] : [],
-      margin_below_minimum: totals.pvp_eur > 0 && totals.margin_percent < totals.min_margin_percent
+      warnings: marginWarns,
+      profit_below_expected: totals.net_eur > 0 && totals.profit_vs_expected_eur < -5e-3
     };
     return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }], structuredContent: payload };
   }
 });
 
 // src/lib/mcp/tools/get-operations.ts
-import { defineTool as defineTool21, ToolError as ToolError27 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool21, ToolError as ToolError27 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z19 } from "npm:zod@^3.25.76";
 
 // src/components/leads/opsConstants.ts
@@ -2738,13 +2800,13 @@ var get_operations_default = defineTool21({
       source: r.source,
       saved: r.saved
     }));
-    const r2 = (n) => Math.round(n * 100) / 100;
+    const r22 = (n) => Math.round(n * 100) / 100;
     const confirmed = services.filter((s) => s.real_cost_eur != null);
     const totals = {
-      net_budgeted_eur: r2(services.reduce((a, s) => a + (s.net_value_eur || 0), 0)),
-      real_confirmed_eur: r2(confirmed.reduce((a, s) => a + s.real_cost_eur, 0)),
-      net_budgeted_confirmed_items_eur: r2(confirmed.reduce((a, s) => a + (s.net_value_eur || 0), 0)),
-      deviation_eur: r2(confirmed.reduce((a, s) => a + s.deviation_eur, 0)),
+      net_budgeted_eur: r22(services.reduce((a, s) => a + (s.net_value_eur || 0), 0)),
+      real_confirmed_eur: r22(confirmed.reduce((a, s) => a + s.real_cost_eur, 0)),
+      net_budgeted_confirmed_items_eur: r22(confirmed.reduce((a, s) => a + (s.net_value_eur || 0), 0)),
+      deviation_eur: r22(confirmed.reduce((a, s) => a + s.deviation_eur, 0)),
       services_with_real_cost: confirmed.length
     };
     const payload = {
@@ -2771,7 +2833,7 @@ var get_operations_default = defineTool21({
 });
 
 // src/lib/mcp/tools/update-operation-item.ts
-import { defineTool as defineTool22, ToolError as ToolError28 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool22, ToolError as ToolError28 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z20 } from "npm:zod@^3.25.76";
 var values = (opts) => opts.map((o) => o.value);
 var update_operation_item_default = defineTool22({
@@ -2866,7 +2928,7 @@ var update_operation_item_default = defineTool22({
 });
 
 // src/lib/mcp/tools/update-day-ops.ts
-import { defineTool as defineTool23, ToolError as ToolError29 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool23, ToolError as ToolError29 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z21 } from "npm:zod@^3.25.76";
 var update_day_ops_default = defineTool23({
   name: "update_day_ops",
@@ -2906,7 +2968,7 @@ var update_day_ops_default = defineTool23({
 });
 
 // src/lib/mcp/tools/update-trip-briefing.ts
-import { defineTool as defineTool24, ToolError as ToolError30 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool24, ToolError as ToolError30 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z22 } from "npm:zod@^3.25.76";
 var update_trip_briefing_default = defineTool24({
   name: "update_trip_briefing",
@@ -2947,7 +3009,7 @@ var update_trip_briefing_default = defineTool24({
 });
 
 // src/lib/mcp/tools/validate-lead.ts
-import { defineTool as defineTool25, ToolError as ToolError31 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool25, ToolError as ToolError31 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z23 } from "npm:zod@^3.25.76";
 var days = (from, to) => {
   if (!from || !to) return null;
@@ -3001,8 +3063,10 @@ var validate_lead_default = defineTool25({
     }
     const costing = await loadCosting(supabase, lead6, ver);
     const lines = costing.flatMap((d) => d.items);
-    const totals = costingTotals(costing, await loadMarginReference(supabase));
-    const warning = marginWarning(totals);
+    const targets = await loadMarginTargets(supabase);
+    const totals = costingTotals(costing, targets);
+    const marginWarns = costingWarnings(costing, targets);
+    const warning = marginWarns.length ? marginWarns.join(" ") : null;
     if (!lines.length) missing.push("costing (no lines yet)");
     const unpriced = lines.filter((i) => !i.priceAdults).length;
     if (unpriced) inconsistencies.push(`${unpriced} costing lines without a net rate`);
@@ -3026,7 +3090,7 @@ var validate_lead_default = defineTool25({
       ready: missing.length === 0 && inconsistencies.length === 0,
       missing_fields: missing,
       inconsistencies,
-      warnings: warning ? [warning] : [],
+      warnings: marginWarns,
       plan_warnings: planWarnings(plan),
       costing: { ...totals, deposited_eur: deposited, outstanding_eur: Math.round((totals.pvp_eur - deposited) * 100) / 100 },
       to_advance_stage: nextStage
@@ -3036,7 +3100,7 @@ var validate_lead_default = defineTool25({
 });
 
 // src/lib/mcp/tools/generate-travel-plan.ts
-import { defineTool as defineTool26, ToolError as ToolError32 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool26, ToolError as ToolError32 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z24 } from "npm:zod@^3.25.76";
 var generate_travel_plan_default = defineTool26({
   name: "generate_travel_plan",
@@ -3131,7 +3195,7 @@ var generate_travel_plan_default = defineTool26({
 });
 
 // src/lib/mcp/tools/update-travel-plan-day.ts
-import { defineTool as defineTool27, ToolError as ToolError33 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool27, ToolError as ToolError33 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z25 } from "npm:zod@^3.25.76";
 var update_travel_plan_day_default = defineTool27({
   name: "update_travel_plan_day",
@@ -3206,7 +3270,7 @@ var update_travel_plan_day_default = defineTool27({
 });
 
 // src/lib/mcp/tools/update-travel-plan-header.ts
-import { defineTool as defineTool28, ToolError as ToolError34 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool28, ToolError as ToolError34 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z26 } from "npm:zod@^3.25.76";
 var update_travel_plan_header_default = defineTool28({
   name: "update_travel_plan_header",
@@ -3258,7 +3322,7 @@ var update_travel_plan_header_default = defineTool28({
 });
 
 // src/lib/mcp/tools/fill-travel-plan-images.ts
-import { defineTool as defineTool29, ToolError as ToolError35 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool29, ToolError as ToolError35 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z27 } from "npm:zod@^3.25.76";
 var fill_travel_plan_images_default = defineTool29({
   name: "fill_travel_plan_images",
@@ -3330,7 +3394,7 @@ var fill_travel_plan_images_default = defineTool29({
 });
 
 // src/lib/mcp/tools/request-payment-link.ts
-import { defineTool as defineTool30, ToolError as ToolError36 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool30, ToolError as ToolError36 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z28 } from "npm:zod@^3.25.76";
 var KINDS = {
   deposit_25: 0.25,
@@ -3408,7 +3472,7 @@ var request_payment_link_default = defineTool30({
 });
 
 // src/lib/mcp/tools/draft-fse-requests.ts
-import { defineTool as defineTool31, ToolError as ToolError37 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool31, ToolError as ToolError37 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z29 } from "npm:zod@^3.25.76";
 var ptDate = (d) => {
   if (!d) return "a confirmar";
@@ -3515,7 +3579,7 @@ ${lines}
 });
 
 // src/lib/mcp/tools/draft-client-email.ts
-import { defineTool as defineTool32, ToolError as ToolError38 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool32, ToolError as ToolError38 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z30 } from "npm:zod@^3.25.76";
 var TEMPLATE = {
   proposal: "sales_proposal",
@@ -3613,7 +3677,7 @@ var draft_client_email_default = defineTool32({
 });
 
 // src/lib/mcp/tools/import-lead-ai.ts
-import { defineTool as defineTool33, ToolError as ToolError39 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool33, ToolError as ToolError39 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z31 } from "npm:zod@^3.25.76";
 var SOURCES = { direct: "direct", site: "website", ota: "ota", b2b_partner: "b2b" };
 var toDate = (s) => {
@@ -3775,7 +3839,7 @@ var import_lead_ai_default = defineTool33({
 });
 
 // src/lib/mcp/tools/create-nethunt-deal.ts
-import { defineTool as defineTool34, ToolError as ToolError40 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool34, ToolError as ToolError40 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z32 } from "npm:zod@^3.25.76";
 var create_nethunt_deal_default = defineTool34({
   name: "create_nethunt_deal",
@@ -3803,7 +3867,7 @@ var create_nethunt_deal_default = defineTool34({
 });
 
 // src/lib/mcp/tools/log-ai-session.ts
-import { defineTool as defineTool35, ToolError as ToolError41 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool35, ToolError as ToolError41 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z33 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/usage.ts
@@ -3921,7 +3985,7 @@ var log_ai_session_default = defineTool35({
 });
 
 // src/lib/mcp/tools/list-workbench-state.ts
-import { defineTool as defineTool36, ToolError as ToolError42 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool36, ToolError as ToolError42 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z34 } from "npm:zod@^3.25.76";
 
 // supabase/functions/_shared/workbenchScope.ts
@@ -4043,7 +4107,7 @@ var list_workbench_state_default = defineTool36({
 });
 
 // src/lib/mcp/tools/upsert-workbench-thread-reading.ts
-import { defineTool as defineTool37, ToolError as ToolError43 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool37, ToolError as ToolError43 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z35 } from "npm:zod@^3.25.76";
 var lead2 = { lead_id: z35.string().optional().describe("Lead uuid."), lead_code: z35.string().optional().describe("Lead code such as YT5130 or YT-2026-4474.") };
 var fail2 = (e) => {
@@ -4068,7 +4132,7 @@ var upsert_workbench_thread_reading_default = defineTool37({
 });
 
 // src/lib/mcp/tools/set-checklist-status.ts
-import { defineTool as defineTool38, ToolError as ToolError44 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool38, ToolError as ToolError44 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z36 } from "npm:zod@^3.25.76";
 var lead3 = { lead_id: z36.string().optional().describe("Lead uuid."), lead_code: z36.string().optional().describe("Lead code such as YT5130 or YT-2026-4474.") };
 var sideOf = (l) => l.nethunt_stage?.startsWith("OPERATIONS") || !l.nethunt_stage && l.status === "won" ? "ops" : "sales";
@@ -4095,7 +4159,7 @@ var set_checklist_status_default = defineTool38({
 });
 
 // src/lib/mcp/tools/add-auto-log-entry.ts
-import { defineTool as defineTool39, ToolError as ToolError45 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool39, ToolError as ToolError45 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z37 } from "npm:zod@^3.25.76";
 var lead4 = { lead_id: z37.string().optional().describe("Lead uuid."), lead_code: z37.string().optional().describe("Lead code such as YT5130 or YT-2026-4474.") };
 var sideOf2 = (l) => l.nethunt_stage?.startsWith("OPERATIONS") || !l.nethunt_stage && l.status === "won" ? "ops" : "sales";
@@ -4118,7 +4182,7 @@ var add_auto_log_entry_default = defineTool39({
 });
 
 // src/lib/mcp/tools/open-workbench-alert.ts
-import { defineTool as defineTool40, ToolError as ToolError46 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool40, ToolError as ToolError46 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z38 } from "npm:zod@^3.25.76";
 var lead5 = { lead_id: z38.string().optional().describe("Lead uuid."), lead_code: z38.string().optional().describe("Lead code such as YT5130 or YT-2026-4474.") };
 var sideOf3 = (l) => l.nethunt_stage?.startsWith("OPERATIONS") || !l.nethunt_stage && l.status === "won" ? "ops" : "sales";
@@ -4140,11 +4204,11 @@ var open_workbench_alert_default = defineTool40({
 });
 
 // src/lib/mcp/tools/list-payments.ts
-import { defineTool as defineTool41, ToolError as ToolError48 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool41, ToolError as ToolError48 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z40 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/finance.ts
-import { ToolError as ToolError47 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError47 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z39 } from "npm:zod@^3.25.76";
 var CHANNELS = ["wetravel", "fareharbor_stripe", "bokun", "viator", "getyourguide", "transfer_b2b", "other"];
 var PAY_STATUS = ["requested", "paid_channel", "invoiced", "bank_received", "receipt_issued", "reconciled", "exception"];
@@ -4180,7 +4244,7 @@ var list_payments_default = defineTool41({
 });
 
 // src/lib/mcp/tools/register-payment.ts
-import { defineTool as defineTool42, ToolError as ToolError49 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool42, ToolError as ToolError49 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z41 } from "npm:zod@^3.25.76";
 var register_payment_default = defineTool42({
   name: "register_payment",
@@ -4230,7 +4294,7 @@ var register_payment_default = defineTool42({
 });
 
 // src/lib/mcp/tools/propose-finance-batch.ts
-import { defineTool as defineTool43, ToolError as ToolError50 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool43, ToolError as ToolError50 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z42 } from "npm:zod@^3.25.76";
 var propose_finance_batch_default = defineTool43({
   name: "propose_finance_batch",
@@ -4269,7 +4333,7 @@ var propose_finance_batch_default = defineTool43({
 });
 
 // src/lib/mcp/tools/list-finance-batch.ts
-import { defineTool as defineTool44, ToolError as ToolError51 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool44, ToolError as ToolError51 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z43 } from "npm:zod@^3.25.76";
 var list_finance_batch_default = defineTool44({
   name: "list_finance_batch",
@@ -4289,7 +4353,7 @@ var list_finance_batch_default = defineTool44({
 });
 
 // src/lib/mcp/tools/mark-finance-item-executed.ts
-import { defineTool as defineTool45, ToolError as ToolError52 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool45, ToolError as ToolError52 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z44 } from "npm:zod@^3.25.76";
 var mark_finance_item_executed_default = defineTool45({
   name: "mark_finance_item_executed",
@@ -4311,11 +4375,11 @@ var mark_finance_item_executed_default = defineTool45({
 });
 
 // src/lib/mcp/tools/list-decisions.ts
-import { defineTool as defineTool46, ToolError as ToolError54 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool46, ToolError as ToolError54 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z45 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/decisions.ts
-import { ToolError as ToolError53 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { ToolError as ToolError53 } from "npm:@lovable.dev/mcp-js@0.26.1";
 var APP_URL = "https://yourtoursportugal.lovable.app";
 var SIDES = ["sales", "ops", "finance", "management"];
 var KINDS2 = ["client_email", "fse_email", "payment_link", "finance_item", "alert", "task"];
@@ -4356,7 +4420,7 @@ var list_decisions_default = defineTool46({
 });
 
 // src/lib/mcp/tools/propose-decision.ts
-import { defineTool as defineTool47, ToolError as ToolError55 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool47, ToolError as ToolError55 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z46 } from "npm:zod@^3.25.76";
 var propose_decision_default = defineTool47({
   name: "propose_decision",
@@ -4413,7 +4477,7 @@ var propose_decision_default = defineTool47({
 });
 
 // src/lib/mcp/tools/list-decision-updates.ts
-import { defineTool as defineTool48, ToolError as ToolError56 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool48, ToolError as ToolError56 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z47 } from "npm:zod@^3.25.76";
 var diff = (b, a) => {
   if (!b || !a || typeof b !== "object" || typeof a !== "object") return null;
@@ -4434,7 +4498,7 @@ var list_decision_updates_default = defineTool48({
 });
 
 // src/lib/mcp/tools/touch-decision.ts
-import { defineTool as defineTool49, ToolError as ToolError57 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool49, ToolError as ToolError57 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z48 } from "npm:zod@^3.25.76";
 var touch_decision_default = defineTool49({
   name: "touch_decision",
@@ -4454,7 +4518,7 @@ var touch_decision_default = defineTool49({
 });
 
 // src/lib/mcp/tools/apply-human-decision.ts
-import { defineTool as defineTool50, ToolError as ToolError58 } from "npm:@lovable.dev/mcp-js@0.26.3";
+import { defineTool as defineTool50, ToolError as ToolError58 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z49 } from "npm:zod@^3.25.76";
 var apply_human_decision_default = defineTool50({
   name: "apply_human_decision",
@@ -4565,5 +4629,5 @@ var agent_entry_default = defineMcp({
 });
 
 // lovable-mcp-supabase-entry.ts
-import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@0.26.3/stacks/supabase";
+import { createSupabaseHandler } from "npm:@lovable.dev/mcp-js@0.26.1/stacks/supabase";
 Deno.serve(createSupabaseHandler(agent_entry_default, { functionName: "mcp-agent-core" }));

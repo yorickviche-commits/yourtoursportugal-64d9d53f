@@ -8,8 +8,8 @@ import {
   calcLine,
   costingTotals,
   loadCosting,
-  loadMarginReference,
-  marginWarning,
+  loadMarginTargets,
+  costingWarnings,
   saveCostingDay,
   type CostLine,
 } from "../costing";
@@ -33,7 +33,7 @@ export default defineTool({
   name: "upsert_costing_lines",
   title: "Create or update costing lines",
   description:
-    "Create or update costing lines of a lead, exactly like editing the Custos table in the TCC. Totals and profit are recalculated with the same arithmetic. Low margin never blocks saving: warnings reports margins below the configured reference. CEO approval requirements remain unchanged.",
+    "Create or update costing lines of a lead, exactly like editing the Custos table in the TCC. Totals and profit are recalculated with the same arithmetic. Low margin never blocks saving: warnings report lines below their category markup target (accommodation 15%, itinerary 30% by default) and profit below expected; the combined margin is informative only. CEO approval requirements remain unchanged.",
   inputSchema: {
     lead_id: z.string().optional().describe("Lead uuid."),
     lead_code: z.string().optional().describe("Lead code such as YT5130."),
@@ -100,8 +100,10 @@ export default defineTool({
     }
 
     const allDays = [...byDay.values()].sort((a, b) => a.day_number - b.day_number);
-    const totals = costingTotals(allDays, await loadMarginReference(supabase));
-    const warning = marginWarning(totals);
+    const targets = await loadMarginTargets(supabase);
+    const totals = costingTotals(allDays, targets);
+    const marginWarns = costingWarnings(allDays, targets);
+    const warning = marginWarns.length ? marginWarns.join(" ") : null;
     for (const dayNumber of touched) {
       const day = byDay.get(dayNumber);
       if (day) await saveCostingDay(supabase, lead, ver, day);
@@ -124,7 +126,7 @@ export default defineTool({
       updated_line_ids: updated,
       totals,
       warning,
-      warnings: warning ? [warning] : [],
+      warnings: marginWarns,
       requires_ceo_approval: totals.requires_ceo_approval,
       note: totals.requires_ceo_approval
         ? `Total above ${totals.ceo_threshold_eur} EUR — needs CEO approval before going to the client.`

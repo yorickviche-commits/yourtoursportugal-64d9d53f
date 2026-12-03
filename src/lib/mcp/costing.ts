@@ -2,7 +2,7 @@ import { ToolError } from "@lovable.dev/mcp-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUSINESS_CONFIG } from "../../lib/businessConfig";
 import type { LeadRow } from "./lead";
-import { lowMarginWarning, marginReferenceValue } from "../marginReference";
+import { DEFAULT_MARGIN_TARGETS, MARGIN_TARGET_KEYS, marginAnalysis, marginTargetsFrom, marginWarnings, type MarginTargets } from "../marginReference";
 
 /**
  * Server-side mirror of LeadCostingEditor: the costing lives in
@@ -134,40 +134,55 @@ export interface CostingTotals {
   net_eur: number;
   pvp_eur: number;
   profit_eur: number;
+  /** Combined margin over PVP — informative only, never a warning on its own. */
   margin_percent: number;
+  combined_margin_percent: number;
+  accommodation_net: number;
+  accommodation_pvp: number;
+  itinerary_net: number;
+  itinerary_pvp: number;
+  expected_profit_eur: number;
+  profit_vs_expected_eur: number;
+  targets: MarginTargets;
   optionals_pvp_eur: number;
+  optionals: { accommodation_net: number; accommodation_pvp: number; itinerary_net: number; itinerary_pvp: number; expected_profit_eur: number; profit_eur: number; profit_vs_expected_eur: number };
   requires_ceo_approval: boolean;
   ceo_threshold_eur: number;
-  min_margin_percent: number;
 }
 
-export function costingTotals(days: CostDay[], reference = BUSINESS_CONFIG.MIN_MARGIN_PERCENT as number): CostingTotals {
-  const base = counts(days, false);
-  const net = base.reduce((s, i) => s + i.netTotal, 0);
-  const pvp = base.reduce((s, i) => s + i.pvpTotal, 0);
-  const optionals = counts(days, true).reduce((s, i) => s + i.pvpTotal, 0);
-  const round = (n: number) => Math.round(n * 100) / 100;
+export function costingTotals(days: CostDay[], targets: MarginTargets = DEFAULT_MARGIN_TARGETS): CostingTotals {
+  const a = marginAnalysis(days, targets);
+  const o = marginAnalysis(days, targets, true);
   return {
-    net_eur: round(net),
-    pvp_eur: round(pvp),
-    profit_eur: round(pvp - net),
-    margin_percent: pvp > 0 ? round(((pvp - net) / pvp) * 100) : 0,
-    optionals_pvp_eur: round(optionals),
-    requires_ceo_approval: pvp > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
+    net_eur: a.net_eur,
+    pvp_eur: a.pvp_eur,
+    profit_eur: a.profit_eur,
+    margin_percent: a.combined_margin_percent,
+    combined_margin_percent: a.combined_margin_percent,
+    accommodation_net: a.accommodation_net,
+    accommodation_pvp: a.accommodation_pvp,
+    itinerary_net: a.itinerary_net,
+    itinerary_pvp: a.itinerary_pvp,
+    expected_profit_eur: a.expected_profit_eur,
+    profit_vs_expected_eur: a.profit_vs_expected_eur,
+    targets: a.targets,
+    optionals_pvp_eur: o.pvp_eur,
+    optionals: { accommodation_net: o.accommodation_net, accommodation_pvp: o.accommodation_pvp, itinerary_net: o.itinerary_net, itinerary_pvp: o.itinerary_pvp, expected_profit_eur: o.expected_profit_eur, profit_eur: o.profit_eur, profit_vs_expected_eur: o.profit_vs_expected_eur },
+    requires_ceo_approval: a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
     ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
-    min_margin_percent: reference,
   };
 }
 
-export async function loadMarginReference(supabase: SupabaseClient): Promise<number> {
-  const { data } = await supabase.from("system_settings").select("value")
-    .eq("category", "operations").eq("key", "minimum_margin_threshold").maybeSingle();
+export async function loadMarginTargets(supabase: SupabaseClient): Promise<MarginTargets> {
+  const { data } = await supabase.from("system_settings").select("key, value")
+    .eq("category", "operations").in("key", Object.values(MARGIN_TARGET_KEYS));
   // An unavailable advisory setting must not prevent costing writes.
-  return marginReferenceValue(data?.value);
+  return marginTargetsFrom(data as { key: string; value: unknown }[] | null);
 }
 
-export function marginWarning(totals: CostingTotals): string | null {
-  return lowMarginWarning(totals.net_eur, totals.pvp_eur, totals.min_margin_percent);
+/** Advisory per-line and profit-vs-expected warnings (base lines; never blocking). */
+export function costingWarnings(days: CostDay[], targets: MarginTargets): string[] {
+  return marginWarnings(days.map((d) => ({ ...d, items: d.items.filter((i) => i.status !== "opcionais") })), targets);
 }
 
 export async function paymentsSummary(supabase: SupabaseClient, lead: LeadRow) {

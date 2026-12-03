@@ -91,7 +91,8 @@ const AdminSettingsPage = () => {
     seasonal_adjustment_pct: 'Ajuste Sazonal (%)',
     market_adjustment_pct: 'Ajuste Mercado (%)',
     emergency_override_margin: 'Margem Emergência (%)',
-    minimum_margin_threshold: 'Margem de referência (%) — apenas alerta',
+    accommodation_markup_target: 'Alvo markup Alojamento (%) — apenas alerta',
+    itinerary_markup_target: 'Alvo markup Itinerário & Experiências (%) — apenas alerta',
     payment_plan_default: 'Plano Pagamento',
     stripe_fee_pct: 'Taxa Stripe (%)',
     vat_rate_default: 'IVA Padrão (%)',
@@ -108,7 +109,7 @@ const AdminSettingsPage = () => {
 
   const renderSettings = (category: string) => (
     <div className="grid gap-4 sm:grid-cols-2">
-      {byCategory(category).map(s => (
+      {byCategory(category).filter(s => s.key !== 'minimum_margin_threshold').map(s => (
         <div key={s.id} className="space-y-1.5">
           <Label className="text-xs font-medium text-muted-foreground">
             {LABELS[s.key] || s.key}
@@ -118,8 +119,8 @@ const AdminSettingsPage = () => {
             onChange={e => handleChange(s, e.target.value)}
             className="h-9 text-sm"
           />
-          {s.key === 'minimum_margin_threshold'
-            ? <p className="text-[11px] text-muted-foreground">Apenas informativa; nunca impede guardar ou avançar.</p>
+          {s.key.endsWith('_markup_target')
+            ? <p className="text-[11px] text-muted-foreground">Markup sobre o NET; apenas alerta, nunca impede guardar ou avançar.</p>
             : s.description && <p className="text-[11px] text-muted-foreground">{s.description}</p>}
         </div>
       ))}
