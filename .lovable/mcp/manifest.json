@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "sdk_version": "0.26.3",
+  "sdk_version": "0.26.1",
   "path": "/functions/v1/mcp",
   "auth": {
     "type": "oauth",
@@ -653,7 +653,7 @@
       {
         "name": "get_costing",
         "title": "Get costing",
-        "description": "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals, margin, total YT, deposited and outstanding. Day 0 is the accommodation block.",
+        "description": "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals (accommodation vs itinerary net/PVP, expected profit by category targets, profit vs expected, informative combined margin), advisory warnings, total YT, deposited and outstanding. Day 0 is the accommodation block.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -683,7 +683,7 @@
       {
         "name": "upsert_costing_lines",
         "title": "Create or update costing lines",
-        "description": "Create or update costing lines of a lead, exactly like editing the Custos table in the TCC. Totals and profit are recalculated with the same arithmetic. Low margin never blocks saving: warnings reports margins below the configured reference. CEO approval requirements remain unchanged.",
+        "description": "Create or update costing lines of a lead, exactly like editing the Custos table in the TCC. Totals and profit are recalculated with the same arithmetic. Low margin never blocks saving: warnings report lines below their category markup target (accommodation 15%, itinerary 30% by default) and profit below expected; the combined margin is informative only. CEO approval requirements remain unchanged.",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
