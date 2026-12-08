@@ -87,3 +87,7 @@
 - [x] YT#### gerado no TCC, email_links/sugestões, crm-email-sync (cron), crm-addon, separador CRM e "Emails por ligar".
 - [ ] Ligar contabilidade@ nos conectores Gmail e associar em `mailbox_finance` (precisa de pessoa).
 - [ ] Adicionar secret ADDON_GOOGLE_CLIENT_IDS após o add-on Apps Script devolver o `aud`.
+
+## Em curso (dez 2026)
+- [x] Refs YT: criação automática só via next_yt_id(); relatório de divergências (sem alterar dados)
+- [ ] YT Cockpit v2 — feed único de aprovação (cartões Sales/Ops, validar +30 min, follow-ups, caixa de saída, 2 caixas Gmail com delegação, Web Push PWA, MCP de cartões). Não publicar.

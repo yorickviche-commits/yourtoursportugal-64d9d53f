@@ -108,11 +108,10 @@ export default defineTool({
         return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }], structuredContent: payload };
       }
     }
-
-    // Next YT code (same rule as the manual form: highest number + 1)
-    const { data: codes } = await supabase.from("leads").select("yt_id").not("yt_id", "is", null);
-    const max = Math.max(0, ...(codes ?? []).map((r: any) => Number(String(r.yt_id).replace(/\D/g, "").slice(-4)) || 0));
-    const ytId = `YT${max + 1}`;
+    // YT ref comes ONLY from the TCC sequence (never computed or taken from the payload)
+    const { data: ytSeq, error: ytErr } = await supabase.rpc("next_yt_id");
+    if (ytErr || !ytSeq) throw new Error(`next_yt_id failed: ${ytErr?.message ?? "empty"}`);
+    const ytId = String(ytSeq);
 
     // Reuse the NetHunt record when the same client is already linked
     let nethuntId: string | null = null;

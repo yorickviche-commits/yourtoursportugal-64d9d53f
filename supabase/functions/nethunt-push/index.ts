@@ -90,7 +90,8 @@ serve(async (req) => {
       const patch: Record<string, unknown> = {
         nethunt_record_id: rid, nethunt_updated_at: recUpdatedAt(fresh), nethunt_synced_at: now,
       };
-      if (yt) patch.yt_id = `YT${yt}`;
+      // TCC sequence is the only YT source; NetHunt number only fills legacy files without one.
+      if (yt && !lead.yt_id) patch.yt_id = `YT${yt}`;
       await setBaselines(sb, "lead", lead.id, dealValues(fresh));
       await sb.from("leads").update(patch as never).eq("id", lead.id);
       await logSync(sb, [{ direction: "push", entity: "lead", entity_id: lead.id, nethunt_record_id: rid, action: "create" }]);

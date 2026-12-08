@@ -3786,9 +3786,9 @@ var import_lead_ai_default = defineTool33({
         return { content: [{ type: "text", text: JSON.stringify(payload2, null, 2) }], structuredContent: payload2 };
       }
     }
-    const { data: codes } = await supabase.from("leads").select("yt_id").not("yt_id", "is", null);
-    const max = Math.max(0, ...(codes ?? []).map((r) => Number(String(r.yt_id).replace(/\D/g, "").slice(-4)) || 0));
-    const ytId = `YT${max + 1}`;
+    const { data: ytSeq, error: ytErr } = await supabase.rpc("next_yt_id");
+    if (ytErr || !ytSeq) throw new Error(`next_yt_id failed: ${ytErr?.message ?? "empty"}`);
+    const ytId = String(ytSeq);
     let nethuntId = null;
     if (email) {
       const { data: linked } = await supabase.from("leads").select("nethunt_record_id").ilike("email", email).not("nethunt_record_id", "is", null).limit(1);

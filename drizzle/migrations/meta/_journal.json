@@ -421,6 +421,13 @@
       "when": 1796256717583,
       "tag": "0059_margin_targets_per_category",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796694174609,
+      "tag": "0060_yt_id_change_propagates_titles",
+      "breakpoints": true
     }
   ]
 }

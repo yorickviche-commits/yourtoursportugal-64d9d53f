@@ -133,7 +133,8 @@ async function syncDeal(sb: SupabaseClient, r: NHRecord, logs: LogRow[]) {
     nethunt_updated_at: updatedAt,
     nethunt_synced_at: new Date().toISOString(),
   };
-  if (ytDigits) patch.yt_id = `YT${ytDigits}`;
+  // Never overwrite a TCC-numbered file with NetHunt's counter.
+  if (ytDigits && !lead.yt_id) patch.yt_id = `YT${ytDigits}`;
   for (const f of apply) {
     const v = nhVals[f];
     if (f === "stage") {
