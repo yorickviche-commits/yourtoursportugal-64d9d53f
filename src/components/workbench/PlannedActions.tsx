@@ -33,7 +33,7 @@ export function PlannedActions({ decision: d, sendAt }: { decision: Decision; se
     const s = results[i];
     const ok = s ? s.ok !== false && s.status !== 'failed' : d.status === 'executed';
     const at = s?.at || d.executed_at || d.updated_at;
-    return <span className={ok ? 'text-success' : 'text-destructive'}>{ok ? '✓' : '✗'}{at ? ` ${hm(new Date(at))}` : ''} </span>;
+    return <span className={ok ? 'text-success' : 'text-destructive'}>{ok ? '✓' : '✗'}{at ? ` ${hm(new Date(at))}` : ''}{!ok && s?.detail ? ` (${s.detail})` : ''} </span>;
   };
   return <div className="rounded-md border border-border bg-muted/40 p-2 text-xs space-y-1 min-w-0">
     <p className="font-medium">{done ? 'Executado:' : 'Ao validar, acontece:'}</p>

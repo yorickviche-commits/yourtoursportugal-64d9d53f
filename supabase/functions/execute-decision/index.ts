@@ -51,6 +51,15 @@ Deno.serve(async req => {
       failure = e instanceof Error ? e.message : 'Falhou a execução';
       if (e && typeof e === 'object' && 'uncertain' in e && e.uncertain) retrySafe = false;
     }
+    // One record per planned step, same order as planned_actions (or the kind's default list).
+    const planned = Array.isArray(claim.payload?.planned_actions) && claim.payload.planned_actions.length
+      ? claim.payload.planned_actions.map((a: any) => String(a?.step || 'Passo'))
+      : claim.item.type === 'payment_link' ? ['Link de pagamento criado', 'Registo nos pagamentos'] : ['Email enviado', 'Registo na timeline'];
+    const at = new Date().toISOString();
+    const steps = planned.map((step: string, i: number) => failure
+      ? { step, ok: false, at, detail: i === 0 ? failure : 'não executado' }
+      : { step, ok: true, at, detail: i === 0 ? (result?.url || 'feito') : 'feito' });
+    result = { ...(result && typeof result === 'object' ? result : {}), steps };
     const finish = await db.rpc('finish_decision_execution', { p_id:input.data.decision_id, p_token:claim.token, p_result:result, p_error:failure, p_retry_safe:retrySafe });
     if (finish.error) return json({ error:'Execução reservada, mas o resultado não pôde ser registado. Verifica antes de repetir.' }, 500);
     return json({ result, error:failure, retry_safe:retrySafe }, failure ? 422 : 200);
