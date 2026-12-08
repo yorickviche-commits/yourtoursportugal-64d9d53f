@@ -15,6 +15,7 @@ import { useDecisions } from '@/hooks/useDecisions';
 import { useAuth } from '@/hooks/useAuth';
 import { supabase } from '@/integrations/supabase/client';
 import { executeDecision } from '@/lib/decisionExecution';
+import { PlannedActions } from './PlannedActions';
 import { DECISION_SIDES, decisionAge, decisionTripStart, groupDecisions, preparedObject, snoozeDate, type Decision, type DecisionFilter } from '@/lib/decisions';
 import { lisbonToday } from '@/lib/workbench/rules';
 import { cn } from '@/lib/utils';
@@ -121,7 +122,7 @@ export default function DecisionsQueue() {
       <div className="flex flex-wrap justify-between items-start gap-2"><h4 className="font-semibold text-sm break-words flex-1 min-w-0">{d.title}</h4><Badge variant={age.urgent ? 'destructive' : 'secondary'}>{age.label}</Badge></div>
       {(d as any).via_chat && <Badge variant="outline" className="text-xs" title={(d as any).decided_by_label ?? undefined}>via chat</Badge>}
       {['client_email', 'payment_link', 'finance_item'].includes(d.kind) && <Badge variant="outline" className="text-xs text-muted-foreground">só aprovação humana</Badge>}
-      <p className="text-sm break-words">{d.why}</p><Prepared decision={d} />
+      <p className="text-sm break-words">{d.why}</p><Prepared decision={d} /><PlannedActions decision={d} />
       <p className="text-xs text-muted-foreground break-words">{checked == null ? 'Ainda não verificado' : `Verificado há ${checked} min — contra ${d.checked_note || 'TCC'}`}</p>
       {d.candidate_reason && <p className="text-sm text-warning-foreground">Possivelmente obsoleto: {d.candidate_reason}</p>}
       {editing === d.id && <div className="space-y-3 border-t border-border pt-3">
@@ -174,7 +175,7 @@ export default function DecisionsQueue() {
     {executed.length > 0 && <details><summary className="cursor-pointer min-h-11 font-medium">Executado (últimos 7 dias) · {executed.length}</summary><div className="space-y-3">{executed.filter(d => filter === 'all' || d.side === filter).map(card)}</div></details>}
     <details className="border-t border-border pt-3"><summary className="cursor-pointer min-h-11 font-medium">Fechado automaticamente (últimos 7 dias) · {closed.length}</summary><div className="space-y-3 mt-3">{closed.length ? closed.map(card) : <p className="text-sm text-muted-foreground">Sem fechos automáticos.</p>}</div></details>
     <AlertDialog open={!!confirm}><AlertDialogContent className="max-h-[85dvh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>{confirm?.action === 'activate' ? 'Fechar cartões obsoletos e ativar as regras?' : `${confirm?.action === 'approve' ? 'Aprovar' : 'Rejeitar'} ${confirm?.items.length || 0} cartão(ões)?`}</AlertDialogTitle><AlertDialogDescription>{confirm?.action === 'activate' ? 'Daqui em diante, a fila fecha cartões obsoletos automaticamente. Os registos originais são preservados.' : confirm?.action === 'approve' && confirm.items.some(d => d.source_table === 'ai_action_queue') ? 'Emails (cliente e FSE) nunca saem na hora: ficam agendados para a hora abaixo (por defeito +30 min) e podes cancelar até lá. Links de pagamento são criados agora. Itens financeiros ficam aprovados para o Tesoureiro.' : 'A decisão será registada nas respetivas origens.'}</AlertDialogDescription></AlertDialogHeader>
-      {confirm?.action !== 'activate' && <ul className="text-sm space-y-2">{confirm?.items.map(d => <li key={d.id}>{d.yt_ref} · {d.title}</li>)}</ul>}
+      {confirm?.action !== 'activate' && <ul className="text-sm space-y-2">{confirm?.items.map(d => <li key={d.id} className="space-y-1"><span>{d.yt_ref} · {d.title}</span>{confirm.action === 'approve' && <PlannedActions decision={d} sendAt={sendAt} />}</li>)}</ul>}
       {confirm?.action === 'approve' && confirm.items.some(d => ['client_email', 'fse_email'].includes(d.kind)) && <label className="text-sm block space-y-1"><span>Enviar emails em</span><Input className="min-h-11 text-base" type="datetime-local" value={sendAt} onChange={e => setSendAt(e.target.value)} /></label>}
       {confirm?.action === 'reject' && <Textarea className="text-base" aria-label="Motivo da rejeição" placeholder="Motivo da rejeição" value={note} onChange={e => setNote(e.target.value)} />}
       <AlertDialogFooter><Button variant="outline" className="min-h-11" disabled={busy} onClick={() => setConfirm(null)}>Cancelar</Button><Button className="min-h-11" disabled={busy || confirm?.action === 'reject' && !note.trim()} onClick={() => void commit()}>{busy ? 'A guardar…' : confirm?.action === 'activate' ? 'Confirmar fecho e ativar' : confirm?.action === 'approve' ? 'Confirmar aprovação' : 'Confirmar rejeição'}</Button></AlertDialogFooter>

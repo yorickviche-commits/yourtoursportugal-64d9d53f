@@ -2338,7 +2338,7 @@
       {
         "name": "propose_decision",
         "title": "Propose or update a decision card",
-        "description": "Create or update one 'Precisa de ti' card (one per lead + kind + reason). Emails and payment links also enter the approval queue; nothing is sent or created. Recently rejected cards are not recreated.",
+        "description": "Create or update one 'Precisa de ti' card (one per lead + kind + reason). Emails and payment links also enter the approval queue; nothing is sent or created. Recently rejected cards are not recreated. Always include prepared.planned_actions: an ordered array of {step, target, when, irreversible} describing exactly what happens when a human validates (mailbox, recipient, time, file), plus optional prepared.not_happening: string[].",
         "annotations": {
           "readOnlyHint": false,
           "destructiveHint": false,
@@ -2388,7 +2388,7 @@
             "prepared": {
               "type": "object",
               "additionalProperties": {},
-              "description": "Email: to, subject, body. Payment link: amount, description, trip_ref. Alert: next_step."
+              "description": "Email: to, subject, body. Payment link: amount, description, trip_ref. Alert: next_step. Always add planned_actions: [{step, target, when, irreversible}] and optional not_happening: string[]."
             },
             "checked_note": {
               "type": "string",

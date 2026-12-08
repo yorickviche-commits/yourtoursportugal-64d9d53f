@@ -8,7 +8,7 @@ import { rpc, APP_URL } from "../decisions";
 export default defineTool({
   name: "propose_decision",
   title: "Propose or update a decision card",
-  description: "Create or update one 'Precisa de ti' card (one per lead + kind + reason). Emails and payment links also enter the approval queue; nothing is sent or created. Recently rejected cards are not recreated.",
+  description: "Create or update one 'Precisa de ti' card (one per lead + kind + reason). Emails and payment links also enter the approval queue; nothing is sent or created. Recently rejected cards are not recreated. Always include prepared.planned_actions: an ordered array of {step, target, when, irreversible} describing exactly what happens when a human validates (mailbox, recipient, time, file), plus optional prepared.not_happening: string[].",
   inputSchema: {
     lead_code: z.string().describe("Lead code such as YT5130."),
     side: z.enum(["sales", "ops"]).optional().describe("Default from kind."),
@@ -16,7 +16,7 @@ export default defineTool({
     title: z.string().min(3).max(200),
     why: z.string().min(3).max(300).describe("One line: why this needs a human."),
     reason: z.string().max(200).optional().describe("Stable motive used for dedupe; defaults to title."),
-    prepared: z.record(z.unknown()).optional().describe("Email: to, subject, body. Payment link: amount, description, trip_ref. Alert: next_step."),
+    prepared: z.record(z.unknown()).optional().describe("Email: to, subject, body. Payment link: amount, description, trip_ref. Alert: next_step. Always add planned_actions: [{step, target, when, irreversible}] and optional not_happening: string[]."),
     checked_note: z.string().max(300).optional().describe("What was verified, e.g. 'TCC + calendário'."),
     close_rule: z.string().max(100).optional(), close_params: z.record(z.unknown()).optional(),
     urgency: z.enum(["low", "normal", "high", "urgent"]).optional(),
