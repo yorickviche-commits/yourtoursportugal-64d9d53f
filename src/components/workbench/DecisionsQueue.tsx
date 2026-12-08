@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import DecisionDetail from './DecisionDetail';
 import { useQueryClient } from '@tanstack/react-query';
 import { Check, X, Pencil, Clock, RefreshCw, ExternalLink, ChevronDown, RotateCcw, Tag } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -45,6 +46,7 @@ function Prepared({ decision }: { decision: Decision }) {
 
 const CLASSES = [['sales', 'Vendas'], ['ops', 'Operações'], ['management', 'Gerência'], ['noise', 'Ruído (arquivar)']] as const;
 const in30 = () => { const t = new Date(Date.now() + 30 * 60000); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 16); };
+export { Prepared };
 export default function DecisionsQueue() {
   const query = useDecisions();
   const qc = useQueryClient();
@@ -60,6 +62,9 @@ export default function DecisionsQueue() {
   const [date, setDate] = useState('');
   const [sendAt, setSendAt] = useState('');
   const [ref, setRef] = useState('');
+  const [params, setParams] = useSearchParams();
+  const detailId = params.get('card');
+  const openDetail = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('card', id); else next.delete('card'); setParams(next); };
   useEffect(() => { const timer = setInterval(() => setNow(Date.now()), 60000); return () => clearInterval(timer); }, []);
   const rows = query.data?.rows || [];
   const open = rows.filter(d => d.status === 'open');
@@ -115,17 +120,7 @@ export default function DecisionsQueue() {
       await qc.invalidateQueries({ queryKey: ['finance_batch'] });
     });
   };
-  const card = (d: Decision) => {
-    const age = decisionAge(d.created_at, now);
-    const checked = minutes(d.checked_at, now);
-    return <article key={d.id} id={`decision-${d.id}`} data-decision-id={d.id} className="border border-border rounded-lg bg-card p-4 space-y-3 min-w-0">
-      <div className="flex flex-wrap justify-between items-start gap-2"><h4 className="font-semibold text-sm break-words flex-1 min-w-0">{d.title}</h4><Badge variant={age.urgent ? 'destructive' : 'secondary'}>{age.label}</Badge></div>
-      {(d as any).via_chat && <Badge variant="outline" className="text-xs" title={(d as any).decided_by_label ?? undefined}>via chat</Badge>}
-      {['client_email', 'payment_link', 'finance_item'].includes(d.kind) && <Badge variant="outline" className="text-xs text-muted-foreground">só aprovação humana</Badge>}
-      <p className="text-sm break-words">{d.why}</p><Prepared decision={d} /><PlannedActions decision={d} />
-      <p className="text-xs text-muted-foreground break-words">{checked == null ? 'Ainda não verificado' : `Verificado há ${checked} min — contra ${d.checked_note || 'TCC'}`}</p>
-      {d.candidate_reason && <p className="text-sm text-warning-foreground">Possivelmente obsoleto: {d.candidate_reason}</p>}
-      {editing === d.id && <div className="space-y-3 border-t border-border pt-3">
+  const editor = (d: Decision) => <div className="space-y-3 border-t border-border pt-3">
         {['client_email', 'fse_email'].includes(d.kind) ? <>
           <Input className="min-h-11 text-base" aria-label="Destinatário" type="email" value={draft.to || ''} onChange={e => setDraft({ ...draft, to: e.target.value })} />
           <Input className="min-h-11 text-base" aria-label="Assunto" value={draft.subject || ''} onChange={e => setDraft({ ...draft, subject: e.target.value })} />
@@ -135,8 +130,8 @@ export default function DecisionsQueue() {
           <Textarea className="text-base" aria-label="Descrição" value={draft.description || ''} onChange={e => setDraft({ ...draft, description: e.target.value })} />
         </> : <Textarea className="text-base" aria-label="Próxima ação" value={draft.next_step || draft.description || ''} onChange={e => setDraft({ ...draft, [d.kind === 'task' ? 'description' : 'next_step']: e.target.value })} />}
         <div className="flex gap-2"><Button className="min-h-11" disabled={busy} onClick={() => void run(async () => { await action(d, 'edit', { p_prepared: draft }); setEditing(null); toast.success('Preparação guardada'); })}>Guardar</Button><Button className="min-h-11" variant="outline" onClick={() => setEditing(null)}>Cancelar</Button></div>
-      </div>}
-      {d.status === 'open' && <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+      </div>;
+  const actions = (d: Decision) => <>{d.status === 'open' && <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
         <Button className="min-h-11" disabled={busy} onClick={() => { setConfirm({ action: 'approve', items: [d] }); setNote(''); setSendAt(in30()); }}><Check className="h-4 w-4 mr-1" />Validar</Button>
         <Button className="min-h-11" variant="outline" disabled={busy} onClick={() => { setConfirm({ action: 'reject', items: [d] }); setNote(''); }}><X className="h-4 w-4 mr-1" />Rejeitar</Button>
         {d.kind === 'finance_item' ? <Button className="min-h-11" variant="outline" asChild><Link to="/cockpit?view=finance"><Pencil className="h-4 w-4 mr-1" />Rever finanças</Link></Button> : <Button className="min-h-11" variant="outline" disabled={busy} onClick={() => { setEditing(editing === d.id ? null : d.id); setDraft(preparedObject(d.prepared)); }}><Pencil className="h-4 w-4 mr-1" />Editar</Button>}
@@ -144,7 +139,19 @@ export default function DecisionsQueue() {
         <Popover><PopoverTrigger asChild><Button className="min-h-11" variant="outline" disabled={busy}><Tag className="h-4 w-4 mr-1" />Classificar</Button></PopoverTrigger><PopoverContent className="w-64 space-y-2" align="end">{CLASSES.map(([k, l]) => <Button key={k} className="w-full min-h-11" variant={d.side === k ? 'default' : 'outline'} disabled={busy} onClick={() => void run(async () => { await action(d, 'classify', { p_prepared: { side: k } }); toast.success(k === 'noise' ? 'Arquivado como ruído' : `Movido para ${l}`); })}>{l}</Button>)}<Input className="min-h-11 text-base" aria-label="File YT" placeholder={d.yt_ref || 'YT####'} value={ref} onChange={e => setRef(e.target.value)} /><Button className="w-full min-h-11" disabled={!ref.trim() || busy} onClick={() => void run(async () => { await action(d, 'classify', { p_prepared: { yt_ref: ref } }); setRef(''); toast.success('File associada'); })}>Associar file</Button></PopoverContent></Popover>
       </div>}
       {d.status === 'failed' && <div className="space-y-2"><p className="text-sm text-destructive">Falhou: {d.execution_error || 'Verifica o resultado antes de repetir'}</p><Button className="min-h-11" disabled={busy} onClick={() => { if (d.kind === 'client_email' && !window.confirm('Enviar este email ao cliente agora, fora das 08:00?')) return; void run(() => executeDecision(d.id, d.kind === 'client_email').then(() => { toast.success('Execução concluída'); })); }}><RotateCcw className="h-4 w-4 mr-1" />{d.kind === 'client_email' ? 'Enviar já — tentar de novo' : 'Tentar de novo'}</Button></div>}
-      {d.scheduled_for && d.status === 'approved' && <div className="space-y-2"><p className="text-sm font-medium">Agendado para {new Date(d.scheduled_for).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' })}</p><div className="flex flex-wrap gap-2"><Button className="min-h-11" disabled={busy} onClick={() => { if (window.confirm('Enviar este email agora, sem esperar pela hora agendada?')) void run(() => executeDecision(d.id, true).then(() => { toast.success('Email enviado'); })); }}>Enviar já</Button><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => void run(() => action(d, 'cancel_send'))}>Cancelar envio</Button></div></div>}
+      {d.scheduled_for && d.status === 'approved' && <div className="space-y-2"><p className="text-sm font-medium">Agendado para {new Date(d.scheduled_for).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', dateStyle: 'short', timeStyle: 'short' })}</p><div className="flex flex-wrap gap-2"><Button className="min-h-11" disabled={busy} onClick={() => { if (window.confirm('Enviar este email agora, sem esperar pela hora agendada?')) void run(() => executeDecision(d.id, true).then(() => { toast.success('Email enviado'); })); }}>Enviar já</Button><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => void run(() => action(d, 'cancel_send'))}>Cancelar envio</Button></div></div>}</>;
+  const card = (d: Decision) => {
+    const age = decisionAge(d.created_at, now);
+    const checked = minutes(d.checked_at, now);
+    return <article key={d.id} id={`decision-${d.id}`} data-decision-id={d.id} className="border border-border rounded-lg bg-card p-4 space-y-3 min-w-0 cursor-pointer" onClick={e => { if (!(e.target as HTMLElement).closest('button,a,input,textarea,select,label,summary,iframe,[data-radix-popper-content-wrapper]') && e.currentTarget.contains(e.target as Node)) openDetail(d.id); }}>
+      <div className="flex flex-wrap justify-between items-start gap-2"><h4 className="font-semibold text-sm break-words flex-1 min-w-0">{d.title}</h4><Badge variant={age.urgent ? 'destructive' : 'secondary'}>{age.label}</Badge></div>
+      {(d as any).via_chat && <Badge variant="outline" className="text-xs" title={(d as any).decided_by_label ?? undefined}>via chat</Badge>}
+      {['client_email', 'payment_link', 'finance_item'].includes(d.kind) && <Badge variant="outline" className="text-xs text-muted-foreground">só aprovação humana</Badge>}
+      <p className="text-sm break-words">{d.why}</p><Prepared decision={d} /><PlannedActions decision={d} />
+      <p className="text-xs text-muted-foreground break-words">{checked == null ? 'Ainda não verificado' : `Verificado há ${checked} min — contra ${d.checked_note || 'TCC'}`}</p>
+      {d.candidate_reason && <p className="text-sm text-warning-foreground">Possivelmente obsoleto: {d.candidate_reason}</p>}
+      {editing === d.id && !detailId && editor(d)}
+      {actions(d)}
       {d.executed_at && <p className="text-sm text-success">Executado às {new Date(d.executed_at).toLocaleTimeString('pt-PT', {timeZone:'Europe/Lisbon',hour:'2-digit',minute:'2-digit'})}</p>}
       {preparedObject(d.execution_result).url && <Button variant="link" className="min-h-11" asChild><a href={preparedObject(d.execution_result).url} target="_blank" rel="noreferrer">Abrir resultado <ExternalLink className="h-4 w-4 ml-1" /></a></Button>}
       {d.status === 'snoozed' && <div className="flex flex-wrap gap-2 items-center"><Badge variant="outline">Adiado até {new Date(d.snooze_until || '').toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}</Badge><Button className="min-h-11" variant="outline" disabled={busy} onClick={() => void run(() => action(d, 'resume'))}>Retomar</Button></div>}
@@ -174,6 +181,7 @@ export default function DecisionsQueue() {
     {snoozed.length > 0 && <details className="border-t border-border pt-3"><summary className="cursor-pointer min-h-11 font-medium">Adiado ({snoozed.length})</summary><div className="space-y-3 mt-3">{snoozed.map(card)}</div></details>}
     {executed.length > 0 && <details><summary className="cursor-pointer min-h-11 font-medium">Executado (últimos 7 dias) · {executed.length}</summary><div className="space-y-3">{executed.filter(d => filter === 'all' || d.side === filter).map(card)}</div></details>}
     <details className="border-t border-border pt-3"><summary className="cursor-pointer min-h-11 font-medium">Fechado automaticamente (últimos 7 dias) · {closed.length}</summary><div className="space-y-3 mt-3">{closed.length ? closed.map(card) : <p className="text-sm text-muted-foreground">Sem fechos automáticos.</p>}</div></details>
+    {detailId && <DecisionDetail id={detailId} rows={rows} busy={busy} onClose={() => { openDetail(null); setEditing(null); }} actions={actions} editor={editor} startEdit={d => { setEditing(d.id); setDraft(preparedObject(d.prepared)); }} draft={draft} setDraft={setDraft} editing={editing} />}
     <AlertDialog open={!!confirm}><AlertDialogContent className="max-h-[85dvh] overflow-y-auto"><AlertDialogHeader><AlertDialogTitle>{confirm?.action === 'activate' ? 'Fechar cartões obsoletos e ativar as regras?' : `${confirm?.action === 'approve' ? 'Aprovar' : 'Rejeitar'} ${confirm?.items.length || 0} cartão(ões)?`}</AlertDialogTitle><AlertDialogDescription>{confirm?.action === 'activate' ? 'Daqui em diante, a fila fecha cartões obsoletos automaticamente. Os registos originais são preservados.' : confirm?.action === 'approve' && confirm.items.some(d => d.source_table === 'ai_action_queue') ? 'Emails (cliente e FSE) nunca saem na hora: ficam agendados para a hora abaixo (por defeito +30 min) e podes cancelar até lá. Links de pagamento são criados agora. Itens financeiros ficam aprovados para o Tesoureiro.' : 'A decisão será registada nas respetivas origens.'}</AlertDialogDescription></AlertDialogHeader>
       {confirm?.action !== 'activate' && <ul className="text-sm space-y-2">{confirm?.items.map(d => <li key={d.id} className="space-y-1"><span>{d.yt_ref} · {d.title}</span>{confirm.action === 'approve' && <PlannedActions decision={d} sendAt={sendAt} />}</li>)}</ul>}
       {confirm?.action === 'approve' && confirm.items.some(d => ['client_email', 'fse_email'].includes(d.kind)) && <label className="text-sm block space-y-1"><span>Enviar emails em</span><Input className="min-h-11 text-base" type="datetime-local" value={sendAt} onChange={e => setSendAt(e.target.value)} /></label>}

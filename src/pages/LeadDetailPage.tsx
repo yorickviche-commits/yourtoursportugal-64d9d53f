@@ -320,7 +320,7 @@ const LeadDetailPage = ({ mode = 'lead' }: { mode?: 'lead' | 'booking' } = {}) =
   const updateLeadMutation = useUpdateLead();
   const createLeadMutation = useCreateLead();
   const deleteLeadMutation = useDeleteLead();
-  const [activeTab, setActiveTab] = useState<DetailTab>('dados_gerais');
+  const [activeTab, setActiveTab] = useState<DetailTab>(() => { const t = new URLSearchParams(window.location.search).get('tab'); return (['dados_gerais','travel_planner','custos','propostas','operacoes','comunicacoes','crm'].includes(t || '') ? t : 'dados_gerais') as DetailTab; });
   const [aiLoading, setAiLoading] = useState<string | null>(null);
   const [aiResults, setAiResults] = useState<Record<string, any>>({});
   const [plannerDays, setPlannerDays] = useState<PlannerDay[]>([]);
