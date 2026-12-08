@@ -44,15 +44,22 @@ export function eventDetails(e: any) {
   return { title: e.summary || '', start_at: at(e.start), end_at: at(e.end), location: e.location || '', description: plainText(e.description), html_link: e.htmlLink || null };
 }
 const eventMemory = new Map<string, { details: any; synced: number }>();
-export async function hydrateEvents(sb: any, items: any[], writeCache = true) {
+export async function hydrateEvents(sb: any, items: any[], writeCache = true, fresh = true) {
   let calendar = 'primary';
-  try {
-    const cfg = await sb.from('integration_settings').select('config').eq('name', 'google_calendar').maybeSingle();
-    calendar = cfg.data?.config?.calendar_id || calendar;
-  } catch (e) { console.error('crm-addon calendar configuration', String(e)); }
+  if (fresh) {
+    try {
+      const cfg = await sb.from('integration_settings').select('config').eq('name', 'google_calendar').maybeSingle();
+      calendar = cfg.data?.config?.calendar_id || calendar;
+    } catch (e) { console.error('crm-addon calendar configuration', String(e)); }
+  }
   const pending = new Map<string, Promise<any>>();
   await Promise.all(items.filter(i => i.type === 'event').slice(0, 25).map(async item => {
     const row = item._row, table = item._table;
+    if (!fresh) {
+      Object.assign(item, { title: row.title || item.title, start: row.start_at || item.at, end: row.end_at || null, location: row.location || '', description: plainText(row.description), url: row.html_link || item.url });
+      delete item._row; delete item._table;
+      return;
+    }
     const cal = row.calendar_id || calendar, id = row.google_event_id || row.event_id;
     const key = `${cal}:${id}`;
     const remembered = eventMemory.get(key);

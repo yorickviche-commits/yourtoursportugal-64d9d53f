@@ -78,4 +78,17 @@ Deno.test('Calendar cached row makes no call, stale row enriches and stores only
     const stale=make(false);stale._row.google_event_id='failure';stale._row.details_synced_at=new Date(Date.now()-7*3600000).toISOString();
     const fallback=await hydrateEvents(sb,[stale]);assert(fallback[0].title==='Cached'&&fallback[0].description==='Cached description');
   } finally {globalThis.fetch=old;for(const [k,v]of [['GOOGLE_CALENDAR_API_KEY',oldKey],['LOVABLE_API_KEY',oldApi]])v===undefined?Deno.env.delete(k as string):Deno.env.set(k as string,v);}
+});Deno.test('fresh=false uses stored rows only: no Calendar gateway, no config query, no cache write', async () => {
+  const calls:any[]=[],sb=fakeDB({integration_settings:[{name:'google_calendar',config:{calendar_id:'reservas'}}]},calls);
+  const old=globalThis.fetch;let network=0;
+  globalThis.fetch=(async()=>{network++;throw new Error('Calendar gateway prohibited')}) as typeof fetch;
+  try {
+    const item={type:'event',at:'2027-01-02T09:00:00Z',title:'Fallback',url:null,_table:'calendar_events',_row:{id:'row',google_event_id:'e',title:'Alojamento',start_at:'2027-01-02T09:00:00Z',end_at:'2027-01-02T13:00:00Z',location:'Lisboa',description:'<b>Guia</b>',html_link:'https://calendar.google.com/event?eid=x',details_synced_at:null}};
+    const out=await hydrateEvents(sb,[item],true,false);
+    assert(network===0,'no Calendar gateway call');
+    assert(!calls.some(c=>c.table==='integration_settings'),'no calendar config query');
+    assert(!calls.some(c=>c.op!=='read'),'no cache writes');
+    assert(out[0].title==='Alojamento'&&out[0].start==='2027-01-02T09:00:00Z'&&out[0].end==='2027-01-02T13:00:00Z'&&out[0].location==='Lisboa'&&out[0].description==='Guia'&&out[0].url==='https://calendar.google.com/event?eid=x');
+    assert(!('_row' in out[0])&&!('_table' in out[0]),'internal row keys removed');
+  } finally { globalThis.fetch=old; }
 });

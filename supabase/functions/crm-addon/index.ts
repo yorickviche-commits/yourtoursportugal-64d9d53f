@@ -77,7 +77,7 @@ async function authenticate(req: Request, sb: any): Promise<Actor | Response> {
 const LEAD_COLS = 'id,yt_id,client_name,email,phone,nethunt_stage,status,trip_start,trip_finish,travel_dates,travel_end_date,pax,pax_children,destination,pvp_override,estimated_value,active_version,client_type,source,booking_origin,assigned_agents,language,updated_at,nethunt_record_id';
 const iso = (v: string | null) => (v && /^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : null);
 
-export async function timeline(sb: any, leadId: string, before?: string, lead?: any, writeCache = true) {
+export async function timeline(sb: any, leadId: string, before?: string, lead?: any, writeCache = true, fresh = true) {
   const lim = 25, b = before || '9999-12-31';
   const [em, ev, cl, nt, nn, tk, st, lr, map] = await Promise.all([
     sb.from('email_links').select('mailbox,gmail_thread_id,direction,from_email,from_name,to_emails,subject,snippet,body_excerpt,sent_at').eq('lead_id', leadId).eq('unlinked', false).lt('sent_at', b).order('sent_at', { ascending: false }).limit(lim),
@@ -99,10 +99,10 @@ export async function timeline(sb: any, leadId: string, before?: string, lead?: 
   for (const t of tk.data || []) items.push({ type: 'task', at: t.created_at, title: t.title, subtitle: `${t.completed ? 'Concluída' : 'Aberta'}${t.due_date ? ` · ${t.due_date}` : ''}`, direction: null, mailbox: null, url: null });
   for (const s of st.data || []) items.push({ type: 'stage', at: s.entered_at, title: s.stage_label || s.stage_code, subtitle: s.source || '', direction: null, mailbox: null, url: null });
   const page = items.filter((x) => x.at).sort((a, c) => String(c.at).localeCompare(String(a.at))).slice(0, lim);
-  return page.some(x => x.type === 'event') ? hydrateEvents(sb, page, writeCache) : page;
+  return page.some(x => x.type === 'event') ? hydrateEvents(sb, page, writeCache, fresh) : page;
 }
 
-export async function leadCard(sb: any, leadId: string, linkSource: string | null = null, writeCache = true) {
+export async function leadCard(sb: any, leadId: string, linkSource: string | null = null, writeCache = true, fresh = true) {
   const r = await sb.from('leads').select(LEAD_COLS).eq('id', leadId).maybeSingle();
   if (!r.data) return null;
   const l = r.data;
@@ -111,7 +111,7 @@ export async function leadCard(sb: any, leadId: string, linkSource: string | nul
     sb.from('payments_ledger').select('amount_gross,payment_type,status').eq('lead_id', leadId),
     (l.assigned_agents || []).length ? sb.from('profiles').select('full_name,email').in('id', l.assigned_agents) : { data: [] },
     sb.from('tasks').select('id,title,due_date').eq('lead_id', leadId).eq('completed', false).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(10),
-    timeline(sb, leadId, undefined, l, writeCache),
+    timeline(sb, leadId, undefined, l, writeCache, fresh),
     sb.from('workbench_checklist').select('item_key,status,source,note').eq('lead_id', leadId),
   ]);
   if (checks.error) throw checks.error;
@@ -288,7 +288,7 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
       const r = await sb.from('workbench_checklist').upsert({ lead_id:d.lead_id,item_key:d.item_key,label:item[1],status:d.status,source:'manual',updated_by:actor.userId,updated_at:new Date().toISOString(),...(d.note !== undefined ? {note:d.note} : {}) }, {onConflict:'lead_id,item_key'});
       if (r.error) throw r.error;
       await audit(sb,actor,d.lead_id,'checklist_updated',{item_key:d.item_key,status:d.status,source:'manual',note:d.note});
-      return {ok:true,linked:await leadCard(sb,d.lead_id)};
+      return {ok:true,linked:await leadCard(sb,d.lead_id,null,true,false)};
     }
     case 'complete_task': {
       const d = CompleteTask.parse(data);
@@ -296,7 +296,7 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
       if (task.error) throw task.error;
       if (!task.data?.lead_id) return {ok:false,error:'Tarefa ligada a uma file não encontrada'};
       await setLocalTaskCompleted(sb, actor, d.task_id, true);
-      return {ok:true,linked:await leadCard(sb,task.data.lead_id)};
+      return {ok:true,linked:await leadCard(sb,task.data.lead_id,null,true,false)};
     }
     case 'list_events': {
       const d = ListEvents.parse(data);
@@ -358,8 +358,8 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
         if (cal.error) throw cal.error;
       }
       await audit(sb,actor,d.lead_id,'lead_updated',{fields:Object.keys(patch),changes:Object.fromEntries(Object.entries(patch).map(([key,to])=>[key,{from:lead.data[key],to}]))});
-      await refreshLeadLabels(sb,d.lead_id).catch(e=>console.error('Gmail labels',String(e)));
-      return {ok:true,linked:await leadCard(sb,d.lead_id)};
+      background(refreshLeadLabels(sb,d.lead_id));
+      return {ok:true,linked:await leadCard(sb,d.lead_id,null,true,false)};
     }
     case 'stages': return { ok: true, stages: STAGES.map(([key, label, side]) => ({ key, label, side })) };
     case 'email_context': return emailContext(sb, EmailData.parse(data), actor);
@@ -386,7 +386,7 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
       if (d.gmail_thread_id) await sb.from('email_links').update({ unlinked: true, linked_by: actor.label }).eq('lead_id', d.lead_id).eq('mailbox', mb).eq('gmail_thread_id', d.gmail_thread_id);
       if (d.rfc822_message_id) await sb.from('email_links').update({ unlinked: true, linked_by: actor.label }).eq('lead_id', d.lead_id).eq('rfc822_message_id', d.rfc822_message_id);
       await audit(sb, actor, d.lead_id, 'email_unlinked', { mailbox: mb, thread: d.gmail_thread_id });
-      await refreshLeadLabels(sb,d.lead_id).catch(e=>console.error('Gmail labels',String(e)));
+      background(refreshLeadLabels(sb,d.lead_id));
       return { ok: true, linked: null };
     }
     case 'event_context': {
@@ -421,7 +421,7 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
       const u = await sb.from('calendar_event_links').upsert({ calendar_id: d.calendar_id, event_id: eid, lead_id: d.lead_id, title, start_at: start, html_link: html, link_source: 'manual', unlinked: false }, { onConflict: 'calendar_id,event_id' });
       if (u.error) throw u.error;
       await audit(sb, actor, d.lead_id, 'event_linked', { event_id: eid, title });
-      return { ok: true, linked: await leadCard(sb, d.lead_id, 'manual') };
+      return { ok: true, linked: await leadCard(sb, d.lead_id, 'manual', true, false) };
     }
     case 'create_file': {
       const d = EmailData.parse(data);
@@ -463,20 +463,20 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
       if (curSide === 'ops' && target[2] === 'sales') return { ok: false, error: 'Não é possível voltar de OPS para SALES pelo add-on' };
       if (cur.data.nethunt_stage !== target[0] || cur.data.status !== target[3]) {
         const u = await sb.from('leads').update({ nethunt_stage: target[0], status: target[3] }).eq('id', d.lead_id); if (u.error) throw u.error;
-        await audit(sb, actor, d.lead_id, 'lead_status_changed', { nethunt_stage: { from: cur.data.nethunt_stage, to: target[0] } });
+        background(audit(sb, actor, d.lead_id, 'lead_status_changed', { nethunt_stage: { from: cur.data.nethunt_stage, to: target[0] } }));
       }
-      await refreshLeadLabels(sb,d.lead_id).catch(e=>console.error('Gmail labels',String(e)));
-      return { ok: true, linked: await leadCard(sb, d.lead_id) };
+      background(refreshLeadLabels(sb,d.lead_id));
+      return { ok: true, linked: await leadCard(sb, d.lead_id, null, true, false) };
     }
     case 'add_note': {
       const d = z.object({ lead_id: z.string().uuid(), text: z.string().trim().min(1).max(5000) }).parse(data);
       await addLocalComment(sb, actor, d.lead_id, d.text);
-      return { ok: true, linked: await leadCard(sb, d.lead_id) };
+      return { ok: true, linked: await leadCard(sb, d.lead_id, null, true, false) };
     }
     case 'add_task': {
       const d = z.object({ lead_id: z.string().uuid(), title: z.string().trim().min(1).max(300), due_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable() }).parse(data);
       await createLocalTask(sb, actor, d);
-      return { ok: true, linked: await leadCard(sb, d.lead_id) };
+      return { ok: true, linked: await leadCard(sb, d.lead_id, null, true, false) };
     }
     case 'timeline': {
       const d = z.object({ lead_id: z.string().uuid(), before: z.string().optional() }).parse(data);
