@@ -8955,6 +8955,10 @@ export type Database = {
       nethunt_stage_code: { Args: { p_stage: string }; Returns: string }
       next_client_send: { Args: { p_now?: string }; Returns: string }
       next_yt_id: { Args: Record<PropertyKey, never>; Returns: string }
+      ops_auto_advance_stages: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       peek_next_yt_id: { Args: Record<PropertyKey, never>; Returns: string }
       promote_ai_proposal: {
         Args: { p_lead_id: string; p_version: number }
@@ -9004,6 +9008,7 @@ export type Database = {
       }
       resume_decision: { Args: { p_id: string }; Returns: undefined }
       run_report: { Args: { definition: Json }; Returns: Json }
+      safe_iso_date: { Args: { p: string }; Returns: string }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       sync_decision_source: {
