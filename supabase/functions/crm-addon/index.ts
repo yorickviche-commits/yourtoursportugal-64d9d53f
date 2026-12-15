@@ -106,20 +106,26 @@ export async function leadCard(sb: any, leadId: string, linkSource: string | nul
   const r = await sb.from('leads').select(LEAD_COLS).eq('id', leadId).maybeSingle();
   if (!r.data) return null;
   const l = r.data;
-  const [cost, paid, agents, task, tl, checks] = await Promise.all([
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Lisbon' }).format(new Date());
+  const [cost, paid, agents, task, tl, checks, lp, calNext, calLast, calLink] = await Promise.all([
     sb.from('lead_costing_data').select('items').eq('lead_id', leadId).eq('version', l.active_version ?? 0),
     sb.from('payments_ledger').select('amount_gross,payment_type,status').eq('lead_id', leadId),
     (l.assigned_agents || []).length ? sb.from('profiles').select('full_name,email').in('id', l.assigned_agents) : { data: [] },
     sb.from('tasks').select('id,title,due_date').eq('lead_id', leadId).eq('completed', false).neq('status', 'done').order('due_date', { ascending: true, nullsFirst: false }).order('created_at', { ascending: true }).limit(10),
     timeline(sb, leadId, undefined, l, writeCache, fresh),
     sb.from('workbench_checklist').select('item_key,status,source,note').eq('lead_id', leadId),
+    sb.from('lead_payments').select('id,kind,amount,paid_at,method,method_other,reference,notes').eq('lead_id', leadId).order('paid_at', { ascending: false }),
+    sb.from('calendar_events').select('html_link').eq('lead_id', leadId).gte('day_date', today).not('html_link', 'is', null).order('day_date', { ascending: true }).limit(1),
+    sb.from('calendar_events').select('html_link').eq('lead_id', leadId).not('html_link', 'is', null).order('day_date', { ascending: false }).limit(1),
+    sb.from('calendar_event_links').select('html_link').eq('lead_id', leadId).eq('unlinked', false).not('html_link', 'is', null).order('created_at', { ascending: false }).limit(1),
   ]);
   if (checks.error) throw checks.error;
   if (task.error) throw task.error;
   let pvp = 0;
   for (const row of cost.data || []) for (const it of (Array.isArray(row.items) ? row.items : [])) if (it?.status !== 'eliminar' && it?.status !== 'opcionais') pvp += Number(it?.pvpTotal) || 0;
   const value = l.pvp_override != null ? Number(l.pvp_override) : pvp > 0 ? Math.round(pvp * 100) / 100 : l.estimated_value != null ? Number(l.estimated_value) : null;
-  const paidAmount = (paid.data || []).filter((p: any) => !['requested', 'exception'].includes(p.status)).reduce((s: number, p: any) => s + (p.payment_type === 'refund' ? -1 : 1) * Number(p.amount_gross || 0), 0);
+  const lpRows = lp.data || [];
+  const paidAmount = lpRows.length ? lpRows.reduce((s: number, p: any) => s + (p.kind === 'refund' ? -1 : p.kind === 'payment' ? 1 : 0) * Number(p.amount || 0), 0) : (paid.data || []).filter((p: any) => !['requested', 'exception'].includes(p.status)).reduce((s: number, p: any) => s + (p.payment_type === 'refund' ? -1 : 1) * Number(p.amount_gross || 0), 0);
   const stage = stageOf(l.nethunt_stage, l.status);
   const program = l.client_name || '';
   const client = program.replace(/^YT\s*-?\s*\d+\s*-\s*/i, '').split(/\s+[-|]\s+/)[0] || program;
@@ -133,6 +139,8 @@ export async function leadCard(sb: any, leadId: string, linkSource: string | nul
     start_date: iso(l.trip_start) ?? iso(l.travel_dates), end_date: iso(l.trip_finish) ?? iso(l.travel_end_date),
     pax: (Number(l.pax) || 0) + (Number(l.pax_children) || 0) || null, destination: l.destination || null,
     value_pvp: value, currency: 'EUR', paid_amount: Math.round(paidAmount * 100) / 100,
+    payments: lpRows.slice(0, 10).map((p: any) => ({ kind: p.kind, amount: Number(p.amount), paid_at: p.paid_at, method: p.method, method_other: p.method_other ?? null, reference: p.reference ?? null })),
+    calendar_url: calNext.data?.[0]?.html_link || calLast.data?.[0]?.html_link || calLink.data?.[0]?.html_link || null,
     b2x: l.client_type === 'B2B' ? 'B2B' : l.client_type === 'B2C' ? 'B2C' : null,
     origin: l.booking_origin || l.source || null, agents: (agents.data || []).map((a: any) => a.full_name || a.email),
     language: l.language || null, next_task: task.data?.[0] ? { title: task.data[0].title, due_date: task.data[0].due_date } : null,
@@ -150,7 +158,7 @@ function lightCard(l: any) {
     checklist: null, open_tasks: [], stage_key: stage?.[0] ?? l.nethunt_stage ?? null, stage_label: stage?.[1] ?? l.nethunt_stage ?? null, side: stage?.[2] ?? 'sales',
     start_date: iso(l.trip_start) ?? iso(l.travel_dates), end_date: iso(l.trip_finish) ?? iso(l.travel_end_date),
     pax: (Number(l.pax) || 0) + (Number(l.pax_children) || 0) || null, destination: l.destination || null,
-    value_pvp: l.pvp_override ?? l.estimated_value ?? null, currency: 'EUR', paid_amount: null,
+    value_pvp: l.pvp_override ?? l.estimated_value ?? null, currency: 'EUR', paid_amount: null, calendar_url: null,
     b2x: ['B2B','B2C'].includes(l.client_type) ? l.client_type : null, origin: l.booking_origin || l.source || null,
     agents: [], language: l.language || null, next_task: null, last_activity_at: l.updated_at || null, link_source: null,
     tcc_url: `${APP}/leads/${l.id}`, timeline_url: `${APP}/leads/${l.id}`, cockpit_url: `${APP}/cockpit?lead=${l.id}`, timeline: [], lightweight: true,
@@ -471,6 +479,19 @@ export async function handle(sb: any, action: string, data: any, actor: Actor) {
     case 'add_note': {
       const d = z.object({ lead_id: z.string().uuid(), text: z.string().trim().min(1).max(5000) }).parse(data);
       await addLocalComment(sb, actor, d.lead_id, d.text);
+      return { ok: true, linked: await leadCard(sb, d.lead_id, null, true, false) };
+    }
+    case 'add_payment': {
+      const d = z.object({ lead_id: z.string().uuid(), kind: z.enum(['payment', 'refund']).default('payment'), amount: z.number().positive(), paid_at: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), method: z.enum(['wetravel', 'bank', 'cash', 'other']), method_other: z.string().trim().optional().nullable(), reference: z.string().trim().max(200).optional().nullable(), notes: z.string().max(2000).optional().nullable() }).parse(data);
+      if (d.method === 'other' && !d.method_other) return { ok: false, error: 'Indique o método (outro)' };
+      let q = sb.from('lead_payments').select('id').eq('lead_id', d.lead_id).eq('kind', d.kind).eq('amount', d.amount).eq('paid_at', d.paid_at).eq('method', d.method);
+      if (d.reference) q = q.eq('reference', d.reference);
+      const dup = await q.limit(1);
+      if (dup.error) throw dup.error;
+      if (dup.data?.length) return { ok: false, error: 'Este pagamento já está registado no TCC' };
+      const ins = await sb.from('lead_payments').insert({ lead_id: d.lead_id, kind: d.kind, amount: d.amount, paid_at: d.paid_at, method: d.method, method_other: d.method === 'other' ? d.method_other : null, reference: d.reference || null, notes: d.notes || null });
+      if (ins.error) throw ins.error;
+      await audit(sb, actor, d.lead_id, 'payment_registered', { kind: d.kind, amount: d.amount, paid_at: d.paid_at, method: d.method, reference: d.reference || null });
       return { ok: true, linked: await leadCard(sb, d.lead_id, null, true, false) };
     }
     case 'add_task': {
