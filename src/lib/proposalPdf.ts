@@ -9,6 +9,7 @@ import { resolveClosingText, proposalTourDayCount } from '@/lib/closingTermsI18n
 import { getHotelsDict, resolveHotelsText, mergeProposalHotels } from '@/lib/proposalHotelsI18n';
 import { eur as fmtEur } from './money';
 import { buildIncludedText } from './proposalIncluded';
+import { normalizeProposalUrl } from './proposalLinks';
 
 const ALL_REVIEWS_URL = 'https://yourtoursportugal.com/our-reviews/';
 
@@ -253,7 +254,7 @@ export async function buildProposalPdfDoc(
     doc.text(t.interactiveVersion, margin, y);
     doc.setFont('helvetica', 'normal');
     doc.setTextColor(0, 102, 204);
-    doc.textWithLink(weblink, margin + doc.getTextWidth(t.interactiveVersion) + 8, y, { url: weblink });
+    doc.textWithLink(weblink, margin + doc.getTextWidth(t.interactiveVersion) + 8, y, { url: normalizeProposalUrl(weblink) });
     y += 24;
   }
 
@@ -399,12 +400,12 @@ export async function buildProposalPdfDoc(
           doc.addImage(routeImg.dataUrl, 'JPEG', margin, y, imgW, imgH, undefined, 'FAST');
           doc.setDrawColor(200, 215, 230);
           doc.roundedRect(margin, y, imgW, imgH, 4, 4, 'S');
-          doc.link(margin, y, imgW, imgH, { url: d.map_url });
+          doc.link(margin, y, imgW, imgH, { url: normalizeProposalUrl(d.map_url) });
           y += imgH + 6;
           doc.setFont('helvetica', 'bold');
           doc.setFontSize(9);
           doc.setTextColor(0, 102, 204);
-          doc.textWithLink(t.openRoute, margin, y + 8, { url: d.map_url });
+          doc.textWithLink(t.openRoute, margin, y + 8, { url: normalizeProposalUrl(d.map_url) });
           y += 20;
         } catch (e) {
           console.warn('route map addImage failed', e);
@@ -434,7 +435,7 @@ export async function buildProposalPdfDoc(
       doc.setFontSize(9);
       doc.setTextColor(0, 102, 204);
       const linkY = y + boxH - 8;
-      doc.textWithLink(t.openRoute, margin + boxPad, linkY, { url: d.map_url });
+      doc.textWithLink(t.openRoute, margin + boxPad, linkY, { url: normalizeProposalUrl(d.map_url) });
       y += boxH + 10;
       }
     }
@@ -490,9 +491,9 @@ export async function buildProposalPdfDoc(
           doc.setFontSize(13);
           doc.textWithLink('BOOK NOW', btnX + btnW / 2, btnY + 22, {
             align: 'center',
-            url: p.wetravel_checkout_url,
+            url: normalizeProposalUrl(p.wetravel_checkout_url),
           });
-          doc.link(btnX, btnY, btnW, btnH, { url: p.wetravel_checkout_url });
+          doc.link(btnX, btnY, btnW, btnH, { url: normalizeProposalUrl(p.wetravel_checkout_url) });
           doc.setFont('helvetica', 'normal');
           doc.setFontSize(7);
           doc.setTextColor(90, 90, 90);
@@ -564,7 +565,7 @@ export async function buildProposalPdfDoc(
           ].filter(Boolean).join('  ·  ');
           if (meta) parts.push(meta);
           if (hotel.description) parts.push(stripBoldMarkers(hotel.description));
-          if (hotel.mapUrl) parts.push(hotel.mapUrl);
+          if (hotel.mapUrl) parts.push(normalizeProposalUrl(hotel.mapUrl));
           return parts.join('\n');
         })
         .join('\n\n');
@@ -667,7 +668,7 @@ export async function buildProposalPdfDoc(
       const imgX = (pageW - imgW) / 2;
       try {
         doc.addImage(reviewsImg.dataUrl, 'JPEG', imgX, imageTop, imgW, imgH, undefined, 'FAST');
-        doc.link(imgX, imageTop, imgW, imgH, { url: ALL_REVIEWS_URL });
+        doc.link(imgX, imageTop, imgW, imgH, { url: normalizeProposalUrl(ALL_REVIEWS_URL) });
         imgBottom = imageTop + imgH;
       } catch (e) { console.warn('reviews addImage failed', e); }
     }
@@ -683,9 +684,9 @@ export async function buildProposalPdfDoc(
     doc.setFontSize(12);
     doc.textWithLink(t.seeAllReviews, pageW / 2, btnY + 26, {
       align: 'center',
-      url: ALL_REVIEWS_URL,
+      url: normalizeProposalUrl(ALL_REVIEWS_URL),
     });
-    doc.link(btnX, btnY, btnW, btnH, { url: ALL_REVIEWS_URL });
+    doc.link(btnX, btnY, btnW, btnH, { url: normalizeProposalUrl(ALL_REVIEWS_URL) });
     }
 
     // ─── About Your Tours Portugal (own page, with founders photo) ───
@@ -745,8 +746,8 @@ export async function buildProposalPdfDoc(
       doc.setFillColor(10, 37, 64);
       doc.roundedRect(bx, ay, w, bH, 13, 13, 'F');
       doc.setTextColor(255, 255, 255);
-      doc.textWithLink(l.text, bx + w / 2, ay + 17, { align: 'center', url: l.url });
-      doc.link(bx, ay, w, bH, { url: l.url });
+      doc.textWithLink(l.text, bx + w / 2, ay + 17, { align: 'center', url: normalizeProposalUrl(l.url) });
+      doc.link(bx, ay, w, bH, { url: normalizeProposalUrl(l.url) });
       bx += w + gap;
     });
     doc.setTextColor(0, 0, 0);

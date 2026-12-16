@@ -13,6 +13,7 @@ import { getHotelsDict, resolveHotelsText, mergeProposalHotels } from '@/lib/pro
 import { getPdfDict } from '@/lib/proposalPdfI18n';
 import { eur as fmtEur } from '@/lib/money';
 import { buildIncludedText } from '@/lib/proposalIncluded';
+import { proposalLinkProps } from '@/lib/proposalLinks';
 
 const TERMS_URL = 'https://drive.google.com/file/d/12AkvW2Ob0LtcooaciWY4e-nEx7hlOnQC/view?usp=sharing';
 
@@ -208,16 +209,14 @@ const PublicProposalPage = () => {
             {(proposal as any).wetravel_checkout_url && (
               <div className="hidden md:block mt-8 w-full md:w-[280px] md:ml-auto text-left md:text-right">
                 <a
-                  href={(proposal as any).wetravel_checkout_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...proposalLinkProps((proposal as any).wetravel_checkout_url)}
                   className="inline-block w-full text-center px-6 py-3 rounded-md bg-green-600 hover:bg-green-700 text-white text-sm font-extrabold tracking-wide shadow-lg transition"
                 >
                   Book Now
                 </a>
                 <p className="mt-2 text-[10px] leading-snug text-white/70">
                   Refundable Deposit if plans change* ·{' '}
-                  <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                  <a {...proposalLinkProps(TERMS_URL)} className="underline">
                     see terms and conditions
                   </a>
                 </p>
@@ -462,9 +461,7 @@ const PublicProposalPage = () => {
                         </div>
                       )}
                       <a
-                        href={day.map_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        {...proposalLinkProps(day.map_url)}
                         className="inline-flex items-center gap-1 mt-2 text-xs text-sky-600 hover:text-sky-700 font-medium"
                       >
                         <MapPin className="h-3.5 w-3.5" /> Open route in Google Maps →
@@ -513,9 +510,7 @@ const PublicProposalPage = () => {
         <section id="reviews">
           {/* Banner image above reviews */}
           <a
-            href="https://yourtoursportugal.com/our-reviews/"
-            target="_blank"
-            rel="noopener noreferrer"
+            {...proposalLinkProps("https://yourtoursportugal.com/our-reviews/")}
             className="block mb-6 rounded-2xl overflow-hidden border border-slate-200 shadow-sm group"
           >
             <img
@@ -534,9 +529,7 @@ const PublicProposalPage = () => {
             )}
             <div className="flex justify-center">
               <a
-                href="https://yourtoursportugal.com/our-reviews/"
-                target="_blank"
-                rel="noopener noreferrer"
+                {...proposalLinkProps("https://yourtoursportugal.com/our-reviews/")}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-sky-600 text-white text-sm font-medium hover:bg-sky-700 transition-colors shadow-sm"
               >
                 <Star className="h-4 w-4 fill-white text-white" />
@@ -562,24 +555,20 @@ const PublicProposalPage = () => {
             <p className="text-slate-600 leading-relaxed mb-6">{dict.foundersBody}</p>
             <div className="flex flex-wrap gap-3">
               <a
-                href="mailto:reservas@yourtours.pt"
+                {...proposalLinkProps("mailto:reservas@yourtours.pt")}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
                 style={{ backgroundColor: '#0a2540' }}
               >
                 <Mail className="h-4 w-4" /> reservas@yourtours.pt
               </a>
               <a
-                href="https://yourtoursportugal.com"
-                target="_blank"
-                rel="noopener noreferrer"
+                {...proposalLinkProps("https://yourtoursportugal.com")}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white shadow-sm bg-sky-600 hover:bg-sky-700 transition-colors"
               >
                 <Globe className="h-4 w-4" /> {dict.website}
               </a>
               <a
-                href="https://wa.me/351919473029"
-                target="_blank"
-                rel="noopener noreferrer"
+                {...proposalLinkProps("https://wa.me/351919473029")}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-90"
                 style={{ backgroundColor: '#25D366' }}
               >
@@ -750,16 +739,14 @@ const PublicProposalPage = () => {
       {(proposal as any).wetravel_checkout_url && (
         <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white border-t border-slate-200 shadow-2xl p-3">
           <a
-            href={(proposal as any).wetravel_checkout_url}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...proposalLinkProps((proposal as any).wetravel_checkout_url)}
             className="block w-full text-center bg-green-600 hover:bg-green-700 text-white font-semibold py-3 rounded-lg"
           >
             Book Now
           </a>
           <p className="mt-1 text-[10px] text-center text-slate-500">
             Refundable Deposit if plans change* ·{' '}
-            <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="underline">
+            <a {...proposalLinkProps(TERMS_URL)} className="underline">
               see terms and conditions
             </a>
           </p>
@@ -984,9 +971,7 @@ const PricingConditions = ({ proposal, lang }: { proposal: any; lang: string }) 
             </div>
             {proposal.wetravel_checkout_url && (
               <a
-                href={proposal.wetravel_checkout_url}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...proposalLinkProps(proposal.wetravel_checkout_url)}
                 className="inline-flex items-center justify-center gap-2 bg-[#0a2540] hover:bg-[#123a63] text-white px-8 py-4 rounded-lg font-extrabold uppercase tracking-wide text-base shadow-lg transition shrink-0"
               >
                 Book Now
@@ -1049,7 +1034,7 @@ const PricingConditions = ({ proposal, lang }: { proposal: any; lang: string }) 
                   <div key={hotel.name} className="text-sm">
                     <p className="font-semibold text-slate-800">
                       {hotel.mapUrl ? (
-                        <a href={hotel.mapUrl} target="_blank" rel="noopener noreferrer" className="text-[#0a2540] underline">{hotel.name}</a>
+                        <a {...proposalLinkProps(hotel.mapUrl)} className="text-[#0a2540] underline">{hotel.name}</a>
                       ) : hotel.name}
                       {hotel.city ? <span className="font-normal text-slate-500"> · {hotel.city}</span> : null}
                     </p>
@@ -1075,7 +1060,9 @@ const PricingConditions = ({ proposal, lang }: { proposal: any; lang: string }) 
                   <tbody>
                     {hotels.map(hotel => (
                       <tr key={hotel.name} className="border-t border-slate-100">
-                        <td className="px-3 py-2 text-slate-800">{hotel.name}</td>
+                        <td className="px-3 py-2 text-slate-800">{hotel.mapUrl ? (
+                          <a {...proposalLinkProps(hotel.mapUrl)} className="text-[#0a2540] underline">{hotel.name}</a>
+                        ) : hotel.name}</td>
                         <td className="px-3 py-2 text-slate-600">{hotel.checkIn || '—'}</td>
                         <td className="px-3 py-2 text-slate-600">{hotel.checkOut || '—'}</td>
                         <td className="px-3 py-2 text-right text-slate-600">{hotel.nights || '—'}</td>

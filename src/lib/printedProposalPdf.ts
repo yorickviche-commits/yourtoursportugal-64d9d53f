@@ -11,6 +11,7 @@ import html2canvas from 'html2canvas';
 import jsPDF from 'jspdf';
 import { buildRouteMapImage } from '@/lib/staticRouteMap';
 import { optimizePdf } from '@/lib/pdfOptimization';
+import { normalizeProposalUrl } from '@/lib/proposalLinks';
 
 const DOC_WIDTH = 1024; // px — matches the desktop layout the print output uses
 const A4 = { w: 210, h: 297 }; // mm
@@ -165,6 +166,10 @@ export async function buildPrintedRootPdf(root: HTMLElement, filename: string): 
       // Preserve clickable links, including daily Google Maps routes.
       const box = root.getBoundingClientRect();
       root.querySelectorAll<HTMLAnchorElement>('a[href]').forEach(anchor => {
+        const href = anchor.getAttribute('href');
+        if (!href || href.startsWith('#')) return;
+        const url = normalizeProposalUrl(href);
+        if (!url) return;
         for (const rect of Array.from(anchor.getClientRects())) {
           const top = rect.top - box.top;
           if (rect.width <= 0 || rect.height <= 0 || top < 0) continue;
@@ -172,7 +177,7 @@ export async function buildPrintedRootPdf(root: HTMLElement, filename: string): 
           if (page > pdf.getNumberOfPages()) continue;
           pdf.setPage(page);
           pdf.link((rect.left - box.left) / width * A4.w, (top % pageHeight) / width * A4.w,
-            rect.width / width * A4.w, rect.height / width * A4.w, { url: anchor.href });
+            rect.width / width * A4.w, rect.height / width * A4.w, { url });
         }
       });
       const blob = pdf.output('blob');

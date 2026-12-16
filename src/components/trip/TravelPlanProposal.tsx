@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { RichInput, RichTextarea } from '@/components/ui/rich-editable';
 import { RichText } from '@/lib/richText';
+import { proposalLinkProps } from '@/lib/proposalLinks';
 import { getIncludedDays } from '@/lib/proposalIncluded';
 import { resolveClosingText, proposalTourDayCount } from '@/lib/closingTermsI18n';
 import { getHotelsDict, resolveHotelsText, mergeProposalHotels, type ProposalHotel } from '@/lib/proposalHotelsI18n';
@@ -1896,16 +1897,14 @@ const TravelPlanProposal = ({
                 {wetravelCheckoutUrl && (
                   <div className="hidden md:block mt-8 w-full md:w-[280px] md:ml-auto text-left md:text-right">
                     <a
-                      href={wetravelCheckoutUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      {...proposalLinkProps(wetravelCheckoutUrl)}
                       className="inline-block w-full text-center px-6 py-3 rounded-md bg-[#0a2540] text-white text-sm font-extrabold tracking-wide border border-white/30"
                     >
                       BOOK NOW
                     </a>
                     <p className="text-[9px] leading-snug text-white/70 mt-2">
                       Refundable Deposit if plans change* ·{' '}
-                      <a href={TERMS_URL} target="_blank" rel="noopener noreferrer" className="underline">
+                      <a {...proposalLinkProps(TERMS_URL)} className="underline">
                         see terms and conditions
                       </a>
                     </p>
@@ -1979,7 +1978,7 @@ const TravelPlanProposal = ({
                 <div key={hotel.name} className="text-sm">
                   <p className="font-semibold text-slate-800">
                     {hotel.mapUrl ? (
-                      <a href={hotel.mapUrl} target="_blank" rel="noopener noreferrer" className="text-[#0a2540] underline">
+                      <a {...proposalLinkProps(hotel.mapUrl)} className="text-[#0a2540] underline">
                         {hotel.name}
                       </a>
                     ) : hotel.name}
@@ -2033,7 +2032,7 @@ const TravelPlanProposal = ({
                     <tr key={hotel.name} className="border-t border-slate-100">
                       <td className="px-3 py-2 text-slate-800">
                         {hotel.mapUrl ? (
-                          <a href={hotel.mapUrl} target="_blank" rel="noopener noreferrer" className="text-[#0a2540] underline">{hotel.name}</a>
+                          <a {...proposalLinkProps(hotel.mapUrl)} className="text-[#0a2540] underline">{hotel.name}</a>
                         ) : hotel.name}
                       </td>
                       <td className="px-3 py-2 text-slate-600">{hotel.checkIn || '—'}</td>
@@ -2459,9 +2458,7 @@ const TravelPlanProposal = ({
             </div>
             {wetravelCheckoutUrl && (
               <a
-                href={wetravelCheckoutUrl}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...proposalLinkProps(wetravelCheckoutUrl)}
                 className="inline-flex items-center justify-center rounded-md bg-[#0a2540] px-8 py-3.5 text-sm font-extrabold uppercase tracking-wider text-white no-underline shadow-sm"
                 style={{ backgroundColor: '#0a2540', color: '#ffffff', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } as any}
               >
@@ -2640,9 +2637,7 @@ const TravelPlanProposal = ({
           {(viewMode === 'edit' || closing.showReviews !== false) && (
           <div className={cn('space-y-8', closing.showReviews === false && 'opacity-50 print:hidden')}>
           <a
-            href={ALL_REVIEWS_URL}
-            target="_blank"
-            rel="noopener noreferrer"
+            {...proposalLinkProps(ALL_REVIEWS_URL)}
             className="block rounded-xl overflow-hidden border border-slate-200"
           >
             <img
@@ -2665,9 +2660,7 @@ const TravelPlanProposal = ({
             </div>
             <div className="flex justify-center mt-4">
               <a
-                href={ALL_REVIEWS_URL}
-                target="_blank"
-                rel="noopener noreferrer"
+                {...proposalLinkProps(ALL_REVIEWS_URL)}
                 className="inline-flex items-center justify-center rounded-md bg-[#0a2540] px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider text-white no-underline"
                 style={{ backgroundColor: '#0a2540', color: '#ffffff', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } as any}
               >
@@ -2704,9 +2697,7 @@ const TravelPlanProposal = ({
               ].map(b => (
                 <a
                   key={b.href}
-                  href={b.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  {...proposalLinkProps(b.href)}
                   className="inline-flex items-center justify-center rounded-md px-4 py-2 text-[11px] font-bold text-white no-underline"
                   style={{ backgroundColor: b.bg, color: '#ffffff', printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' } as any}
                 >
