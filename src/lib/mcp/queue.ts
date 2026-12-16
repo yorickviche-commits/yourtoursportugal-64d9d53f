@@ -3,6 +3,7 @@ import type { ToolContext } from "@lovable.dev/mcp-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { leadLabel, type LeadRow } from "./lead";
 import { agentIdentity } from "./agent";
+import { AI_APPROVALS_OFF_MESSAGE, SWITCHES, loadSwitch } from "../featureSwitches";
 
 /**
  * Human approval gate. AI agents never execute actions with an external effect
@@ -37,12 +38,20 @@ export interface EnqueueArgs {
   idempotencyKey: string;
 }
 
+export const aiApprovalsEnabled = (supabase: SupabaseClient) => loadSwitch(supabase, SWITCHES.aiApprovals);
+
+/** Agents may only propose through the queue while it is switched on; off never means "send". */
+export async function assertAiApprovalsEnabled(supabase: SupabaseClient): Promise<void> {
+  if (!(await aiApprovalsEnabled(supabase))) throw new ToolError(AI_APPROVALS_OFF_MESSAGE);
+}
+
 export async function enqueueAction(
   supabase: SupabaseClient,
   ctx: ToolContext,
   lead: LeadRow,
   args: EnqueueArgs,
 ): Promise<{ item: QueueRow; created: boolean }> {
+  await assertAiApprovalsEnabled(supabase);
   const key = `${args.type}:${lead.id}:${args.idempotencyKey}`;
 
   const find = async () => {

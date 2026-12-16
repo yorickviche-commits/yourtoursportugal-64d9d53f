@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { blankLine, costingTotals, costingWarnings } from './costing';
 import { marginAnalysis, marginTargetsFrom, marginWarnings } from '../marginReference';
 
-const mocks = vi.hoisted(() => ({ save: vi.fn(), days: [] as unknown[], audit: vi.fn() }));
+const mocks = vi.hoisted(() => ({ save: vi.fn(), days: [] as unknown[], audit: vi.fn(), ceo: false }));
 vi.mock('@lovable.dev/mcp-js', () => ({ defineTool: (tool: unknown) => tool, ToolError: class extends Error {} }));
 vi.mock('./supabase', () => ({ supabaseForUser: () => ({
   from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { public_token: 'test', language: 'pt', value: 20 } }) }) }) }) }),
@@ -17,6 +17,7 @@ vi.mock('./costing', async (importOriginal) => ({
   ...await importOriginal<typeof import('./costing')>(),
   loadCosting: async () => mocks.days,
   loadMarginTargets: async () => ({ accommodation_markup: 15, itinerary_markup: 30 }),
+  loadCeoApprovalEnabled: async () => mocks.ceo,
   saveCostingDay: mocks.save,
   paymentsSummary: async () => 0,
 }));
@@ -27,7 +28,7 @@ const context = { isAuthenticated: () => true } as never;
 const run = (tool: unknown, input: unknown) => (tool as { handler: (input: unknown, ctx: unknown) => Promise<{ structuredContent: any }> }).handler(input, context);
 
 describe('margin is advisory for every lead', () => {
-  beforeEach(() => { mocks.days = []; vi.clearAllMocks(); });
+  beforeEach(() => { mocks.days = []; mocks.ceo = false; vi.clearAllMocks(); });
 
   it('saves a SALES costing at 10% markup without an override or reason', async () => {
     const result = await run(upsert, { lines: [{ day_number: 0, description: 'Hotel', price_adults: 100, margin_percent: 10 }] });
@@ -49,10 +50,32 @@ describe('margin is advisory for every lead', () => {
     expect(result.structuredContent.warnings).toHaveLength(2);
   });
 
-  it('preserves CEO approval strictly above €8000 even with low margin', () => {
-    const totals = (net: number) => costingTotals([{ day_number: 0, title: 'Hotel', items: [blankLine({ priceAdults: net, marginPercent: 0 })] }]);
+  it('CEO approval on: required strictly above €8000 even with low margin', () => {
+    const totals = (net: number) => costingTotals([{ day_number: 0, title: 'Hotel', items: [blankLine({ priceAdults: net, marginPercent: 0 })] }], undefined, true);
     expect(totals(8000).requires_ceo_approval).toBe(false);
     expect(totals(8000.01).requires_ceo_approval).toBe(true);
+    expect(totals(8000.01).ceo_threshold_eur).toBe(8000);
+  });
+
+  it('CEO approval off (default): never required, threshold kept', () => {
+    const t = costingTotals([{ day_number: 0, title: 'Hotel', items: [blankLine({ priceAdults: 20000, marginPercent: 0 })] }]);
+    expect(t.requires_ceo_approval).toBe(false);
+    expect(t.ceo_threshold_eur).toBe(8000);
+  });
+
+  it('tools show CEO notices only while the switch is on', async () => {
+    const lines = [{ day_number: 0, description: 'Hotel', price_adults: 9000, margin_percent: 15 }];
+    const off = await run(upsert, { lines });
+    expect(off.structuredContent.requires_ceo_approval).toBe(false);
+    expect(off.structuredContent.note).toBeNull();
+    mocks.days = [{ day_number: 1, title: 'Test', items: [blankLine({ description: 'Hotel', priceAdults: 9000, marginPercent: 30 })] }];
+    expect(JSON.stringify((await run(validate, {})).structuredContent)).not.toContain('CEO approval');
+    mocks.ceo = true;
+    expect(JSON.stringify((await run(validate, {})).structuredContent)).toContain('CEO approval required');
+    mocks.days = [];
+    const on = await run(upsert, { lines });
+    expect(on.structuredContent.requires_ceo_approval).toBe(true);
+    expect(on.structuredContent.note).toContain('CEO approval');
   });
 
   it('YT5233: hotels at 15% and itinerary at 30% give expected profit 4162.18 with no warning', () => {

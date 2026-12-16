@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { auditLead, leadLabel, liveVersion, resolveLead } from "../lead";
-import { costingTotals, loadCosting } from "../costing";
+import { costingTotals, loadCeoApprovalEnabled, loadCosting } from "../costing";
 import { enqueueAction } from "../queue";
 
 const KINDS = {
@@ -33,7 +33,7 @@ export default defineTool({
     const l = lead as any;
     const ver = liveVersion(lead);
 
-    const totals = costingTotals(await loadCosting(supabase, lead, ver));
+    const totals = costingTotals(await loadCosting(supabase, lead, ver), undefined, await loadCeoApprovalEnabled(supabase));
     let amount = amount_eur ?? 0;
     if (kind === "custom") {
       if (!amount_eur) throw new ToolError("amount_eur is required when kind is 'custom'");

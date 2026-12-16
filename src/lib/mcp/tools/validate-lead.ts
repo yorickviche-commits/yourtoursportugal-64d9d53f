@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { leadLabel, liveVersion, resolveLead } from "../lead";
-import { costingTotals, loadCosting, loadMarginTargets, costingWarnings, paymentsSummary } from "../costing";
+import { costingTotals, loadCeoApprovalEnabled, loadCosting, loadMarginTargets, costingWarnings, paymentsSummary } from "../costing";
 import { loadPlan, planWarnings } from "../travelPlan";
 
 const days = (from?: string | null, to?: string | null) => {
@@ -70,7 +70,7 @@ export default defineTool({
     const costing = await loadCosting(supabase, lead, ver);
     const lines = costing.flatMap((d) => d.items);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(costing, targets);
+    const totals = costingTotals(costing, targets, await loadCeoApprovalEnabled(supabase));
     const marginWarns = costingWarnings(costing, targets);
     const warning = marginWarns.length ? marginWarns.join(" ") : null;
     if (!lines.length) missing.push("costing (no lines yet)");

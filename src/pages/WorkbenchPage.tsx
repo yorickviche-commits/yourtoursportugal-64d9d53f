@@ -21,6 +21,8 @@ import {ITEMS,readiness,statusText,nextStatus,workbenchScope,workbenchSide,lisbo
 import {toast} from 'sonner';
 import FinancePanel from '@/components/finance/FinancePanel';
 import DecisionsQueue from '@/components/workbench/DecisionsQueue';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 import WorkbenchCalendar from '@/components/workbench/WorkbenchCalendar';
 import {netHuntRecordUrl} from '@/hooks/useNetHunt';
 import {logActivity} from '@/hooks/useActivityLog';
@@ -59,7 +61,8 @@ export default function WorkbenchPage(){
  const allThreads=rows('workbench_threads');const threads=allThreads.filter(t=>t.mailbox===side&&t.in_inbox&&activeWorkbenchThread(t,leads.find(l=>l.id===t.lead_id),todayKey)).sort((a,b)=>((urgentLeads.has(a.lead_id)||a.urgency==='urgent'?0:a.urgency==='today'?1:2)-(urgentLeads.has(b.lead_id)||b.urgency==='urgent'?0:b.urgency==='today'?1:2))||Date.parse(a.last_message_at)-Date.parse(b.last_message_at));
  const thread=allThreads.find(t=>t.id===threadId);
  const board=sideLeads.filter(l=>side==='sales'||!l.trip_start||l.trip_start<=new Date(Date.now()+30*86400000).toISOString().slice(0,10)).sort((a,b)=>(a.trip_start||'9999').localeCompare(b.trip_start||'9999'));
- const pending=rows('ai_action_queue').filter(a=>a.lead_id===selected&&['pending','failed','approved'].includes(a.status));
+ const aiApprovalsOn=useFeatureSwitch(SWITCHES.aiApprovals);
+ const pending=!aiApprovalsOn?[]:rows('ai_action_queue').filter(a=>a.lead_id===selected&&['pending','failed','approved'].includes(a.status));
  const ledger=rows('sales_agent_items').filter(a=>lead?.yt_id&&a.yt_ref&&normRef(a.yt_ref)===normRef(lead.yt_id)&&!['done','dismissed','handled'].includes(a.status));
  const logs=rows('workbench_auto_log').filter(a=>sideIds.has(a.lead_id)&&today(a.created_at));
  const ref=(id:string)=>{const l=leads.find(x=>x.id===id);return l?.yt_id||l?.lead_code||'File'};

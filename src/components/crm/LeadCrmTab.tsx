@@ -59,8 +59,11 @@ const PRIORITIES = [
 interface Props { leadId: string }
 
 import AiApprovalsList from '@/components/ai-approvals/AiApprovalsList';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 
 export default function LeadCrmTab({ leadId }: Props) {
+  const aiApprovalsOn = useFeatureSwitch(SWITCHES.aiApprovals);
   const { toast } = useToast();
   const [filter, setFilter] = useState('all');
   const [openEvent, setOpenEvent] = useState<string | null>(null);
@@ -252,10 +255,10 @@ export default function LeadCrmTab({ leadId }: Props) {
       </div>
 
       {/* AI approval queue for this lead */}
-      <div className="bg-card border rounded-lg p-4 space-y-2">
+      {aiApprovalsOn && <div className="bg-card border rounded-lg p-4 space-y-2">
         <p className="text-xs font-semibold uppercase text-muted-foreground">Aprovações AI</p>
         <AiApprovalsList leadId={leadId} />
-      </div>
+      </div>}
 
       {/* Tasks */}
       {tasks.error && <p role="alert" className="text-sm text-destructive">Não foi possível carregar as tarefas: {tasks.error.message}</p>}

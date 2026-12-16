@@ -9,6 +9,8 @@ import { ArrowLeft, Zap, CheckCircle, XCircle } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { useFeatureSwitch } from "@/hooks/useFeatureSwitch";
+import { SWITCHES } from "@/lib/featureSwitches";
 
 async function callOrchestrator(action: string, leadId?: string, extra?: Record<string, any>) {
   const { data, error } = await supabase.functions.invoke('agent-orchestrator', {
@@ -194,14 +196,15 @@ function AgentPage({ agent, onBack }: { agent: Agent; onBack: () => void }) {
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
   const [pendingApprovals, setPendingApprovals] = useState<any[]>([]);
+  const ceoOn = useFeatureSwitch(SWITCHES.ceoApproval);
 
   useEffect(() => {
-    if (agent.id === "ceo") {
+    if (ceoOn && agent.id === "ceo") {
       fetchPendingApprovals()
         .then(d => setPendingApprovals(d.approvals || []))
         .catch(() => {});
     }
-  }, [agent.id]);
+  }, [agent.id, ceoOn]);
 
   const runCommand = useCallback(async (cmdLabel: string) => {
     const endpoints = COMMAND_ENDPOINTS[agent.id] || {};
@@ -255,7 +258,7 @@ function AgentPage({ agent, onBack }: { agent: Agent; onBack: () => void }) {
           <TabsTrigger value="commands">Commands</TabsTrigger>
           <TabsTrigger value="output">Output</TabsTrigger>
           <TabsTrigger value="logs">Logs</TabsTrigger>
-          {agent.id === "ceo" && pendingApprovals.length > 0 && (
+          {ceoOn && agent.id === "ceo" && pendingApprovals.length > 0 && (
             <TabsTrigger value="approvals" className="text-destructive">
               Approvals <Badge variant="destructive" className="ml-1 text-[9px] px-1.5">{pendingApprovals.length}</Badge>
             </TabsTrigger>
@@ -312,7 +315,7 @@ function AgentPage({ agent, onBack }: { agent: Agent; onBack: () => void }) {
                     <Progress value={p.pct} className="h-1.5" />
                   </div>
                 ))}
-                {agent.approval && (
+                {ceoOn && agent.approval && (
                   <div className="mt-3 p-3 rounded-md border border-warning/40 bg-warning-muted flex items-start gap-3">
                     <span className="text-lg">🔐</span>
                     <div>
@@ -414,7 +417,7 @@ function AgentPage({ agent, onBack }: { agent: Agent; onBack: () => void }) {
         </TabsContent>
 
         {/* CEO APPROVALS */}
-        {agent.id === "ceo" && (
+        {ceoOn && agent.id === "ceo" && (
           <TabsContent value="approvals">
             <Card>
               <CardHeader className="pb-2">
@@ -451,6 +454,7 @@ function AgentPage({ agent, onBack }: { agent: Agent; onBack: () => void }) {
 
 // ── Main Page ─────────────────────────────────────────────────────────────────
 export default function AgentDashboardPage() {
+  const ceoOn = useFeatureSwitch(SWITCHES.ceoApproval);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [liveKpi, setLiveKpi] = useState<any>(null);
   const activeAgent = AGENTS.find(a => a.id === activeId);
@@ -544,7 +548,7 @@ export default function AgentDashboardPage() {
                             dangerouslySetInnerHTML={{__html: agent.logs[0].msg.replace(/<[^>]*>/g, '').slice(0, 45) + "…"}} />
                           <span className="text-[10px] text-primary font-mono shrink-0">Open →</span>
                         </div>
-                        {agent.approval && (
+                        {ceoOn && agent.approval && (
                           <div className="mt-2">
                             <Badge variant="outline" className="text-[9px] text-warning border-warning/30 bg-warning-muted">🔐 CEO Approval Required</Badge>
                           </div>

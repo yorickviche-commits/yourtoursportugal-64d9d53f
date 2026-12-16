@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { resolveLead, type LeadRow } from "../lead";
-import { enqueueAction } from "../queue";
+import { assertAiApprovalsEnabled, enqueueAction } from "../queue";
 import { agentIdentity, agentActor } from "../agent";
 import { rpc, APP_URL } from "../decisions";
 export default defineTool({
@@ -25,6 +25,7 @@ export default defineTool({
   handler: async (a, ctx) => {
     if (!ctx.isAuthenticated()) throw new ToolError("Not authenticated");
     const db = supabaseForUser(ctx);
+    if (a.kind !== "alert") await assertAiApprovalsEnabled(db);
     const lead = await resolveLead(db, { lead_code: a.lead_code }, "*") as LeadRow & { nethunt_stage?: string | null };
     const found = await rpc(db, "mcp_decision_by_dedupe", { p_lead: lead.id, p_kind: a.kind, p_reason: a.reason ?? a.title });
     if (found.id && found.status === "rejected")

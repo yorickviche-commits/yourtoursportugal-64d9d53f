@@ -6,6 +6,8 @@ import PixelOfficeCanvas from '@/components/ai-office/PixelOfficeCanvas';
 import ActivityFeed from '@/components/ai-office/ActivityFeed';
 import AgentDetailPanel from '@/components/ai-office/AgentDetailPanel';
 import CeoApprovalPanel from '@/components/ai-office/CeoApprovalPanel';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 import { Button } from '@/components/ui/button';
 
 export default function AIWorkOfficePage() {
@@ -13,9 +15,10 @@ export default function AIWorkOfficePage() {
   const [selectedAgent, setSelectedAgent] = useState<Agent | null>(null);
   const [showAgentPanel, setShowAgentPanel] = useState(false);
   const [showCeoPanel, setShowCeoPanel] = useState(false);
+  const ceoOn = useFeatureSwitch(SWITCHES.ceoApproval);
 
   const handleAgentClick = (agent: Agent) => {
-    if (agent.agent_id === 'ceo_advisor') {
+    if (ceoOn && agent.agent_id === 'ceo_advisor') {
       setShowCeoPanel(true);
     } else {
       setSelectedAgent(agent);
@@ -59,15 +62,16 @@ export default function AIWorkOfficePage() {
       <div className="flex flex-col h-[calc(100vh-1rem)] md:h-screen overflow-hidden">
         <OfficeTopBar
           statusCounts={statusCounts}
-          pendingCount={pendingApprovals.length}
+          pendingCount={ceoOn ? pendingApprovals.length : 0}
           onCeoClick={() => setShowCeoPanel(true)}
+          showCeo={ceoOn}
         />
 
         {/* Office - 65% */}
         <div className="flex-[65] min-h-0 overflow-hidden">
           <PixelOfficeCanvas
             agents={agents}
-            pendingApprovals={pendingApprovals.length}
+            pendingApprovals={ceoOn ? pendingApprovals.length : 0}
             onAgentClick={handleAgentClick}
           />
         </div>
@@ -95,12 +99,12 @@ export default function AIWorkOfficePage() {
         activityLog={activityFeed}
       />
 
-      <CeoApprovalPanel
+      {ceoOn && <CeoApprovalPanel
         open={showCeoPanel}
         onClose={() => setShowCeoPanel(false)}
         approvals={pendingApprovals}
         onDecide={handleApproval}
-      />
+      />}
     </AppLayout>
   );
 }

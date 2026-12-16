@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { resolveLead } from "../lead";
-import { queueSummary, type QueueRow } from "../queue";
+import { aiApprovalsEnabled, queueSummary, type QueueRow } from "../queue";
 
 export default defineTool({
   name: "list_pending_approvals",
@@ -23,6 +23,10 @@ export default defineTool({
   handler: async ({ status, type, lead_id, lead_code, limit }, ctx) => {
     if (!ctx.isAuthenticated()) throw new ToolError("Not authenticated");
     const supabase = supabaseForUser(ctx);
+    if (!(await aiApprovalsEnabled(supabase))) {
+      const off = { status: status ?? "pending", count: 0, items: [], note: "desativado" };
+      return { content: [{ type: "text", text: JSON.stringify(off, null, 2) }], structuredContent: off };
+    }
 
     let query = supabase
       .from("ai_action_queue")

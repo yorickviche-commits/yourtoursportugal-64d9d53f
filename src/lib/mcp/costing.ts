@@ -2,6 +2,7 @@ import { ToolError } from "@lovable.dev/mcp-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { BUSINESS_CONFIG } from "../../lib/businessConfig";
 import type { LeadRow } from "./lead";
+import { SWITCHES, loadSwitch } from "../featureSwitches";
 import { DEFAULT_MARGIN_TARGETS, MARGIN_TARGET_KEYS, marginAnalysis, marginTargetsFrom, marginWarnings, type MarginTargets } from "../marginReference";
 
 /**
@@ -150,7 +151,10 @@ export interface CostingTotals {
   ceo_threshold_eur: number;
 }
 
-export function costingTotals(days: CostDay[], targets: MarginTargets = DEFAULT_MARGIN_TARGETS): CostingTotals {
+/** CEO approval switch (system_settings); off when missing or unreadable. */
+export const loadCeoApprovalEnabled = (supabase: SupabaseClient) => loadSwitch(supabase, SWITCHES.ceoApproval);
+
+export function costingTotals(days: CostDay[], targets: MarginTargets = DEFAULT_MARGIN_TARGETS, ceoApprovalEnabled = false): CostingTotals {
   const a = marginAnalysis(days, targets);
   const o = marginAnalysis(days, targets, true);
   return {
@@ -168,7 +172,7 @@ export function costingTotals(days: CostDay[], targets: MarginTargets = DEFAULT_
     targets: a.targets,
     optionals_pvp_eur: o.pvp_eur,
     optionals: { accommodation_net: o.accommodation_net, accommodation_pvp: o.accommodation_pvp, itinerary_net: o.itinerary_net, itinerary_pvp: o.itinerary_pvp, expected_profit_eur: o.expected_profit_eur, profit_eur: o.profit_eur, profit_vs_expected_eur: o.profit_vs_expected_eur },
-    requires_ceo_approval: a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
+    requires_ceo_approval: ceoApprovalEnabled && a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
     ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
   };
 }

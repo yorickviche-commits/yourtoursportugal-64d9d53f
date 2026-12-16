@@ -3,7 +3,7 @@ import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { auditLead, leadLabel, resolveLead } from "../lead";
 import { resolveWriteVersion } from "../agent";
-import { blankLine, calcLine, costingTotals, loadCosting, loadMarginTargets, costingWarnings, saveCostingDay, type CostDay } from "../costing";
+import { blankLine, calcLine, costingTotals, loadCeoApprovalEnabled, loadCosting, loadMarginTargets, costingWarnings, saveCostingDay, type CostDay } from "../costing";
 import { loadPlan } from "../travelPlan";
 
 /**
@@ -95,7 +95,7 @@ export default defineTool({
     for (const day of allDays) await saveCostingDay(supabase, lead, ver, day);
 
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(allDays, targets);
+    const totals = costingTotals(allDays, targets, await loadCeoApprovalEnabled(supabase));
     const marginWarns = costingWarnings(allDays, targets);
     const warning = marginWarns.length ? marginWarns.join(" ") : null;
     await auditLead(

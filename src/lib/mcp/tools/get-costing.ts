@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { leadLabel, liveVersion, resolveLead } from "../lead";
-import { ACCOMMODATION_DAY, costingTotals, costingWarnings, loadCosting, loadMarginTargets, paymentsSummary } from "../costing";
+import { ACCOMMODATION_DAY, costingTotals, loadCeoApprovalEnabled, costingWarnings, loadCosting, loadMarginTargets, paymentsSummary } from "../costing";
 
 export default defineTool({
   name: "get_costing",
@@ -23,7 +23,7 @@ export default defineTool({
 
     const days = await loadCosting(supabase, lead, ver);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(days, targets);
+    const totals = costingTotals(days, targets, await loadCeoApprovalEnabled(supabase));
     const warnings = costingWarnings(days, targets);
     const deposited = await paymentsSummary(supabase, lead);
 

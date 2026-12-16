@@ -3,7 +3,7 @@ import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { auditLead, leadLabel, resolveLead } from "../lead";
 import { resolveWriteVersion } from "../agent";
-import { costingTotals, loadCosting, saveCostingDay } from "../costing";
+import { costingTotals, loadCeoApprovalEnabled, loadCosting, saveCostingDay } from "../costing";
 
 export default defineTool({
   name: "remove_costing_line",
@@ -37,7 +37,7 @@ export default defineTool({
     day.items = day.items.filter((i) => i.id !== line_id);
     await saveCostingDay(supabase, lead, ver, day);
 
-    const totals = costingTotals(days);
+    const totals = costingTotals(days, undefined, await loadCeoApprovalEnabled(supabase));
     await auditLead(
       supabase,
       ctx,

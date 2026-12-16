@@ -1875,7 +1875,27 @@ import { z as z13 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/queue.ts
 import { ToolError as ToolError18 } from "npm:@lovable.dev/mcp-js@0.26.1";
+
+// src/lib/featureSwitches.ts
+var SWITCHES = { aiApprovals: "ai_approvals_enabled", ceoApproval: "ceo_approval_enabled" };
+var AI_APPROVALS_OFF_MESSAGE = "Aprova\xE7\xF5es AI desativadas. Nada foi enviado nem criado. Prepara o email como rascunho no Gmail; o link de pagamento cria-se na lead, separador Custos.";
+var switchValueOn = (value) => value === true || value === "true";
+async function loadSwitch(db, key) {
+  try {
+    const { data, error } = await db.from("system_settings").select("value").eq("category", "operations").eq("key", key).maybeSingle();
+    return !error && switchValueOn(data?.value);
+  } catch {
+    return false;
+  }
+}
+
+// src/lib/mcp/queue.ts
+var aiApprovalsEnabled = (supabase) => loadSwitch(supabase, SWITCHES.aiApprovals);
+async function assertAiApprovalsEnabled(supabase) {
+  if (!await aiApprovalsEnabled(supabase)) throw new ToolError18(AI_APPROVALS_OFF_MESSAGE);
+}
 async function enqueueAction(supabase, ctx, lead6, args) {
+  await assertAiApprovalsEnabled(supabase);
   const key = `${args.type}:${lead6.id}:${args.idempotencyKey}`;
   const find = async () => {
     const { data: data2 } = await supabase.from("ai_action_queue").select("*").eq("idempotency_key", key).maybeSingle();
@@ -1932,6 +1952,10 @@ var list_pending_approvals_default = defineTool15({
   handler: async ({ status, type, lead_id, lead_code, limit }, ctx) => {
     if (!ctx.isAuthenticated()) throw new ToolError19("Not authenticated");
     const supabase = supabaseForUser(ctx);
+    if (!await aiApprovalsEnabled(supabase)) {
+      const off = { status: status ?? "pending", count: 0, items: [], note: "desativado" };
+      return { content: [{ type: "text", text: JSON.stringify(off, null, 2) }], structuredContent: off };
+    }
     let query = supabase.from("ai_action_queue").select("*").eq("status", status ?? "pending").order("created_at", { ascending: false }).limit(limit ?? 50);
     if (type) query = query.eq("type", type);
     if (lead_id || lead_code) {
@@ -2112,7 +2136,8 @@ async function saveCostingDay(supabase, lead6, version, day) {
   const { error } = existing ? await supabase.from("lead_costing_data").update(payload).eq("id", existing.id) : await supabase.from("lead_costing_data").insert(payload);
   if (error) throw new ToolError21(error.message);
 }
-function costingTotals(days2, targets = DEFAULT_MARGIN_TARGETS) {
+var loadCeoApprovalEnabled = (supabase) => loadSwitch(supabase, SWITCHES.ceoApproval);
+function costingTotals(days2, targets = DEFAULT_MARGIN_TARGETS, ceoApprovalEnabled = false) {
   const a = marginAnalysis(days2, targets);
   const o = marginAnalysis(days2, targets, true);
   return {
@@ -2130,7 +2155,7 @@ function costingTotals(days2, targets = DEFAULT_MARGIN_TARGETS) {
     targets: a.targets,
     optionals_pvp_eur: o.pvp_eur,
     optionals: { accommodation_net: o.accommodation_net, accommodation_pvp: o.accommodation_pvp, itinerary_net: o.itinerary_net, itinerary_pvp: o.itinerary_pvp, expected_profit_eur: o.expected_profit_eur, profit_eur: o.profit_eur, profit_vs_expected_eur: o.profit_vs_expected_eur },
-    requires_ceo_approval: a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
+    requires_ceo_approval: ceoApprovalEnabled && a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
     ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR
   };
 }
@@ -2165,7 +2190,7 @@ var get_costing_default = defineTool17({
     const ver = version ?? liveVersion(lead6);
     const days2 = await loadCosting(supabase, lead6, ver);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(days2, targets);
+    const totals = costingTotals(days2, targets, await loadCeoApprovalEnabled(supabase));
     const warnings = costingWarnings(days2, targets);
     const deposited = await paymentsSummary(supabase, lead6);
     const payload = {
@@ -2287,7 +2312,7 @@ var upsert_costing_lines_default = defineTool18({
     }
     const allDays = [...byDay.values()].sort((a, b) => a.day_number - b.day_number);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(allDays, targets);
+    const totals = costingTotals(allDays, targets, await loadCeoApprovalEnabled(supabase));
     const marginWarns = costingWarnings(allDays, targets);
     const warning = marginWarns.length ? marginWarns.join(" ") : null;
     for (const dayNumber of touched) {
@@ -2349,7 +2374,7 @@ var remove_costing_line_default = defineTool19({
     }
     day.items = day.items.filter((i) => i.id !== line_id);
     await saveCostingDay(supabase, lead6, ver, day);
-    const totals = costingTotals(days2);
+    const totals = costingTotals(days2, void 0, await loadCeoApprovalEnabled(supabase));
     await auditLead(
       supabase,
       ctx,
@@ -2593,7 +2618,7 @@ var autofill_costing_from_plan_default = defineTool20({
     }
     for (const day of allDays) await saveCostingDay(supabase, lead6, ver, day);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(allDays, targets);
+    const totals = costingTotals(allDays, targets, await loadCeoApprovalEnabled(supabase));
     const marginWarns = costingWarnings(allDays, targets);
     const warning = marginWarns.length ? marginWarns.join(" ") : null;
     await auditLead(
@@ -3064,7 +3089,7 @@ var validate_lead_default = defineTool25({
     const costing = await loadCosting(supabase, lead6, ver);
     const lines = costing.flatMap((d) => d.items);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(costing, targets);
+    const totals = costingTotals(costing, targets, await loadCeoApprovalEnabled(supabase));
     const marginWarns = costingWarnings(costing, targets);
     const warning = marginWarns.length ? marginWarns.join(" ") : null;
     if (!lines.length) missing.push("costing (no lines yet)");
@@ -3419,7 +3444,7 @@ var request_payment_link_default = defineTool30({
     const lead6 = await resolveLead(supabase, { lead_id, lead_code });
     const l = lead6;
     const ver = liveVersion(lead6);
-    const totals = costingTotals(await loadCosting(supabase, lead6, ver));
+    const totals = costingTotals(await loadCosting(supabase, lead6, ver), void 0, await loadCeoApprovalEnabled(supabase));
     let amount = amount_eur ?? 0;
     if (kind === "custom") {
       if (!amount_eur) throw new ToolError36("amount_eur is required when kind is 'custom'");
@@ -4443,6 +4468,7 @@ var propose_decision_default = defineTool47({
   handler: async (a, ctx) => {
     if (!ctx.isAuthenticated()) throw new ToolError55("Not authenticated");
     const db = supabaseForUser(ctx);
+    if (a.kind !== "alert") await assertAiApprovalsEnabled(db);
     const lead6 = await resolveLead(db, { lead_code: a.lead_code }, "*");
     const found = await rpc(db, "mcp_decision_by_dedupe", { p_lead: lead6.id, p_kind: a.kind, p_reason: a.reason ?? a.title });
     if (found.id && found.status === "rejected")

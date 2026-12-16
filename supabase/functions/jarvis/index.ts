@@ -5,6 +5,7 @@
 //                       Aprovações AI). Nada corre sem o clique "Aprovar" de um utilizador interno.
 // POST /jarvis/state  → progresso da checklist por file.
 // As ações para aprovação são calculadas no ecrã (mesma regra do Jarvis no claude.ai).
+import { AI_APPROVALS_OFF, switchOn } from "../_shared/switches.ts";
 import { corsHeadersAuth, requireInternalUser } from "../_shared/require-auth.ts";
 import {
   DEALS_FOLDER, F, F_VALUE, canonicalStage, createComment, field, logSync, pageRecords, rawStage, recId, serviceClient,
@@ -188,7 +189,11 @@ async function live() {
 
   // Aprovações AI pendentes do TCC entram no Centro de Ações.
   const queue: unknown[] = [];
-  const { data: q } = await sb.from("ai_action_queue").select("id, type, lead_id, lead_code, title, subtitle, payload").eq("status", "pending").limit(50);
+  // Interruptores: com a fila desligada não se lista nada dela; desligada nunca significa "enviar".
+  const [aiOn, ceoOn] = await Promise.all([switchOn(sb, "ai_approvals_enabled"), switchOn(sb, "ceo_approval_enabled")]);
+  const { data: q } = aiOn
+    ? await sb.from("ai_action_queue").select("id, type, lead_id, lead_code, title, subtitle, payload").eq("status", "pending").limit(50)
+    : { data: [] as unknown[] };
   for (const a of (q ?? []) as { id: string; type: string; lead_id: string | null; lead_code: string | null; title: string | null; subtitle: string | null; payload: Record<string, any> | null }[]) {
     const ref = (a.lead_id && refByLead.get(a.lead_id)) || null;
     if (!ref) continue;
@@ -197,7 +202,7 @@ async function live() {
       queue.push({
         ref, sev: "MÉDIA", dl: "APROVAÇÕES AI", title: a.title ?? "Link de pagamento", rec: "Link de pagamento WeTravel", to: "WeTravel",
         draft: `Criar link de pagamento WeTravel\n\nMontante: ${Number(p.amount_eur ?? 0).toFixed(2)} €\nTipo: ${p.kind ?? ""}\nDescrição: ${p.description ?? a.title ?? ""}`
-          + (p.requires_ceo_approval ? "\n\nAcima de 8.000,00 € — requer aprovação do CEO." : ""),
+          + (ceoOn && p.requires_ceo_approval ? "\n\nAcima de 8.000,00 € — requer aprovação do CEO." : ""),
         key: `queue|${a.id}`, queueType: a.type,
       });
       continue;
@@ -377,6 +382,8 @@ async function outbox(items: Item[], userId: string, req: Request) {
     if (recent.has(dedupe)) { done.push(id); continue; }
     try {
       const qid = it.key?.startsWith("queue|") ? it.key.slice(6) : null;
+      // Fila desligada: não aprovar, rejeitar nem executar itens dela (o item fica como está).
+      if (qid && !(await switchOn(sb, "ai_approvals_enabled"))) throw new Error(AI_APPROVALS_OFF);
       if (it.type === "action.rejected") {
         if (qid) await sb.from("ai_action_queue").update({ status: "rejected", reviewed_by: userId, reviewed_at: new Date().toISOString() } as never).eq("id", qid).in("status", ["pending", "failed"]);
         if (it.key) await setState(sb, `done|${it.key}`, "done", it.ref ?? null, { type: "action.rejected", at: it.at }, userId);

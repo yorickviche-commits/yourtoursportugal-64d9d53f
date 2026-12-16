@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { switchOn } from "../_shared/switches.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { requireInternalUser } from "../_shared/require-auth.ts";
 
@@ -318,7 +319,8 @@ async function runBudgetFulfill(supabase: SupabaseClient, lead: any, fseContext:
 
     await logAgentEvent(supabase, agentId, 'task_completed', `✅ Budget: €${totalNet.toFixed(0)} NET / €${totalPVP.toFixed(0)} PVP for ${lead.client_name} (${protocolItems}/${costItems.length} protocol suppliers)`, false, { lead_id: lead.id, total_net: totalNet, total_pvp: totalPVP, items_count: costItems.length, protocol_items: protocolItems }, lead.id);
 
-    if (totalPVP > CEO_APPROVAL_THRESHOLD) {
+    // Limiar mantido; só se aplica com o interruptor ceo_approval_enabled ligado.
+    if (totalPVP > CEO_APPROVAL_THRESHOLD && await switchOn(supabase, "ceo_approval_enabled")) {
       await updateAgentStatus(supabase, agentId, 'waiting', `Waiting for CEO approval: €${totalPVP.toFixed(0)}`, lead.id, 'CEO_APPROVAL');
       await supabase.from('ceo_approval_queue').insert({
         agent_id: agentId,

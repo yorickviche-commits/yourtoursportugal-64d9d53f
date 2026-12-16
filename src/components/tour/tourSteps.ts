@@ -70,7 +70,7 @@ export const tourSteps: YTStep[] = [
     tag: 'Sales',
     title: 'Proposta para o cliente',
     content:
-      'Cria propostas em inglês premium, 5-7 bullets por dia, capas 21:9. Propostas acima de €8 000 exigem aprovação do CEO antes de seguirem para o cliente.',
+      'Cria propostas em inglês premium, 5-7 bullets por dia, capas 21:9.',
   },
   {
     target: 'body',

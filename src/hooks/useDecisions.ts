@@ -1,14 +1,17 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import type { Decision } from '@/lib/decisions';
 import { lisbonToday } from '@/lib/workbench/rules';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 
 export function useDecisions() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const opened = useRef('');
+  const aiApprovalsOn = useFeatureSwitch(SWITCHES.aiApprovals);
   const queryKey = ['cockpit-decisions', user?.id];
   const query = useQuery({
     queryKey, enabled: !!user, staleTime: 10000,
@@ -62,5 +65,7 @@ export function useDecisions() {
     if (error) throw error;
     await qc.invalidateQueries({ queryKey });
   };
-  return { ...query, refresh };
+  // Aprovações AI off: its cards are neither shown nor counted; alerts, tasks and finance stay.
+  const data = useMemo(() => query.data && !aiApprovalsOn ? { ...query.data, rows: query.data.rows.filter(r => r.source_table !== 'ai_action_queue') } : query.data, [query.data, aiApprovalsOn]);
+  return { ...query, data, refresh };
 }

@@ -5,9 +5,12 @@ import {Button} from '@/components/ui/button';
 import {usePagePermissions} from '@/hooks/usePagePermissions';
 import {useAiQueue} from '@/components/ai-approvals/AiApprovalsList';
 import {cn} from '@/lib/utils';
+import {useFeatureSwitch} from '@/hooks/useFeatureSwitch';
+import {SWITCHES} from '@/lib/featureSwitches';
 
 export default function MobileNavigation({onMore}: {onMore:()=>void}) {
  const {canAccess}=usePagePermissions();const location=useLocation();
+ const aiOn=useFeatureSwitch(SWITCHES.aiApprovals);
  const {data:queue=[]}=useAiQueue();const pending=queue.filter(i=>['pending','failed','approved'].includes(i.status)).length;
  const [urgent,setUrgent]=useState(0);
  useEffect(()=>{const update=(e:Event)=>setUrgent((e as CustomEvent<number>).detail);window.addEventListener('cockpit-urgent-count',update);return()=>window.removeEventListener('cockpit-urgent-count',update)},[]);
@@ -15,7 +18,7 @@ export default function MobileNavigation({onMore}: {onMore:()=>void}) {
   {to:'/cockpit',label:'Cockpit',icon:LayoutDashboard,allowed:canAccess('workbench'),badge:urgent,active:location.pathname==='/cockpit'&&!location.search.includes('calendar')},
   {to:'/leads',label:'Files',icon:FolderOpen,allowed:canAccess('leads'),badge:0,active:location.pathname.startsWith('/leads')||location.pathname.startsWith('/bookings')},
   {to:'/cockpit?view=calendar',label:'Calendário',icon:CalendarDays,allowed:canAccess('workbench'),badge:0,active:location.pathname==='/cockpit'&&location.search.includes('calendar')},
-  {to:'/approvals/ai',label:'Aprovações',icon:CheckCheck,allowed:canAccess('agents'),badge:pending,active:location.pathname.startsWith('/approvals')},
+  {to:'/approvals/ai',label:'Aprovações',icon:CheckCheck,allowed:aiOn&&canAccess('agents'),badge:pending,active:location.pathname.startsWith('/approvals')},
  ];
  return <>
   <header className="mobile-app-header fixed inset-x-0 top-0 z-40 border-b border-border bg-background/95 backdrop-blur-md flex items-center justify-between px-4">

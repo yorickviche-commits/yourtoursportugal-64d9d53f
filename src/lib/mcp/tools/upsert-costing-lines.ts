@@ -6,7 +6,7 @@ import { resolveWriteVersion } from "../agent";
 import {
   blankLine,
   calcLine,
-  costingTotals,
+  costingTotals, loadCeoApprovalEnabled,
   loadCosting,
   loadMarginTargets,
   costingWarnings,
@@ -101,7 +101,7 @@ export default defineTool({
 
     const allDays = [...byDay.values()].sort((a, b) => a.day_number - b.day_number);
     const targets = await loadMarginTargets(supabase);
-    const totals = costingTotals(allDays, targets);
+    const totals = costingTotals(allDays, targets, await loadCeoApprovalEnabled(supabase));
     const marginWarns = costingWarnings(allDays, targets);
     const warning = marginWarns.length ? marginWarns.join(" ") : null;
     for (const dayNumber of touched) {

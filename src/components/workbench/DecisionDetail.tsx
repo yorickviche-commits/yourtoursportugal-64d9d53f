@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ExternalLink, Sparkles, X } from 'lucide-react';
@@ -27,7 +29,9 @@ export default function DecisionDetail({ id, rows, busy, onClose, actions, edito
     const { data, error } = await supabase.from('decisions').select('*, leads(client_name, trip_start, trip_finish, nethunt_stage, travel_dates, travel_end_date)').eq('id', id).maybeSingle();
     if (error) throw error; return data as Decision | null;
   } });
-  const d = fromList || single.data || null;
+  const aiApprovalsOn = useFeatureSwitch(SWITCHES.aiApprovals);
+  const found = fromList || single.data || null;
+  const d = found && (aiApprovalsOn || found.source_table !== 'ai_action_queue') ? found : null;
   const leadId = d?.lead_id;
   const ctx = useQuery({ queryKey: ['decision-detail-ctx', id, leadId], enabled: !!d, queryFn: async () => {
     const [events, lead, checklist, payments, ops, cal, props] = await Promise.all([

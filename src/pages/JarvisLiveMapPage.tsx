@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, Radio, ShieldCheck, Workflow } from 'lucide-react';
@@ -64,8 +66,9 @@ export default function JarvisLiveMapPage() {
     queryKey: ['jarvis_runs'],
     queryFn: async () => (await supabase.from('agent_runs').select('*').order('started_at', { ascending: false }).limit(300)).data as Run[] ?? [],
   });
+  const aiApprovalsOn = useFeatureSwitch(SWITCHES.aiApprovals);
   const { data: pending = 0 } = useQuery({
-    queryKey: ['jarvis_pending'],
+    queryKey: ['jarvis_pending'], enabled: aiApprovalsOn,
     queryFn: async () => (await supabase.from('ai_action_queue').select('id', { count: 'exact', head: true }).eq('status', 'pending')).count ?? 0,
   });
 
@@ -129,9 +132,9 @@ export default function JarvisLiveMapPage() {
             <div className="flex h-9 items-center gap-2 rounded-md border bg-background px-3 text-xs font-medium">
               <Radio className="h-3.5 w-3.5 text-success urgency-pulse" /> LIVE · {runningNow} em execução
             </div>
-            <Button asChild variant={pending ? 'destructive' : 'outline'} size="sm">
+            {aiApprovalsOn && <Button asChild variant={pending ? 'destructive' : 'outline'} size="sm">
               <Link to="/agents/approvals"><ShieldCheck className="mr-1.5 h-4 w-4" />Aprovações · {pending}</Link>
-            </Button>
+            </Button>}
           </div>
           </div>
         </div>
@@ -141,7 +144,7 @@ export default function JarvisLiveMapPage() {
             ['Tarefas ativas', `${active} / ${tasks.length}`, 'text-success'],
             ['Parciais', String(partial), 'text-warning'],
             ['Falhas hoje', String(failedToday), failedToday ? 'text-destructive' : 'text-muted-foreground'],
-            ['À espera de aprovação', String(pending), pending ? 'text-destructive' : 'text-muted-foreground'],
+            ...(aiApprovalsOn ? [['À espera de aprovação', String(pending), pending ? 'text-destructive' : 'text-muted-foreground']] : []),
           ].map(([l, v, c]) => (
             <div key={l} className="rounded-md border bg-card p-3 shadow-sm">
               <div className="text-xs text-muted-foreground">{l}</div>

@@ -7,9 +7,10 @@ interface Props {
   statusCounts: { active: number; waiting: number; idle: number; error: number; offline: number };
   pendingCount: number;
   onCeoClick: () => void;
+  showCeo?: boolean;
 }
 
-export default function OfficeTopBar({ statusCounts, pendingCount, onCeoClick }: Props) {
+export default function OfficeTopBar({ statusCounts, pendingCount, onCeoClick, showCeo = true }: Props) {
   const [time, setTime] = useState(new Date());
 
   useEffect(() => {
@@ -58,7 +59,7 @@ export default function OfficeTopBar({ statusCounts, pendingCount, onCeoClick }:
         </div>
 
         {/* CEO Button */}
-        <Button
+        {showCeo && <Button
           size="sm"
           variant={pendingCount > 0 ? 'destructive' : 'outline'}
           onClick={onCeoClick}
@@ -70,7 +71,7 @@ export default function OfficeTopBar({ statusCounts, pendingCount, onCeoClick }:
               {pendingCount}
             </span>
           )}
-        </Button>
+        </Button>}
       </div>
     </div>
   );

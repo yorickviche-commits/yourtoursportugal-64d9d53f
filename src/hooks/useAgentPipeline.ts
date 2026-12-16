@@ -2,6 +2,8 @@ import { useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useQueryClient } from '@tanstack/react-query';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 
 type PipelineAction = 'plan' | 'cost' | 'itinerary' | 'full_pipeline';
 
@@ -9,6 +11,7 @@ export function useAgentPipeline() {
   const [running, setRunning] = useState<PipelineAction | null>(null);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  const ceoOn = useFeatureSwitch(SWITCHES.ceoApproval);
 
   const runAgent = useCallback(async (action: PipelineAction, leadId: string) => {
     setRunning(action);
@@ -29,7 +32,7 @@ export function useAgentPipeline() {
 
       toast({
         title: '🤖 ' + labels[action],
-        description: data?.results?.budget?.needsApproval
+        description: ceoOn && data?.results?.budget?.needsApproval
           ? '⚠️ Proposta >€8k — aguarda aprovação CEO'
           : undefined,
       });

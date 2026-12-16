@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useFeatureSwitch } from '@/hooks/useFeatureSwitch';
+import { SWITCHES } from '@/lib/featureSwitches';
 import MobileFilePanel from '@/components/mobile/MobileFilePanel';
 import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,8 +37,9 @@ const STATUS_CLS: Record<string, string> = {
 };
 const STATUS_PT: Record<string, string> = { pending: 'Pendente', approved: 'Aprovado', executed: 'Executado', failed: 'Falhou', rejected: 'Rejeitado' };
 
-export const useAiQueue = (leadId?: string) =>
-  useQuery({
+export const useAiQueue = (leadId?: string) => {
+  const on = useFeatureSwitch(SWITCHES.aiApprovals);
+  return useQuery({
     queryKey: ['ai_action_queue', leadId ?? 'all'],
     queryFn: async () => {
       let q = (supabase.from('ai_action_queue' as any) as any).select('*').order('created_at', { ascending: false }).limit(200);
@@ -45,8 +48,10 @@ export const useAiQueue = (leadId?: string) =>
       if (error) throw error;
       return (data || []) as QueueItem[];
     },
-    refetchInterval: 30000,
+    enabled: on,
+    refetchInterval: on ? 30000 : false,
   });
+};
 
 export async function executeAiQueueItem(item: QueueItem, _payload: Record<string, any>) {
   const {data, error} = await supabase.from('decision_sources').select('decision_id').eq('source_table', 'ai_action_queue').eq('source_id', item.id).single();
@@ -55,6 +60,7 @@ export async function executeAiQueueItem(item: QueueItem, _payload: Record<strin
 }
 
 function Preview({ item, p }: { item: QueueItem; p: Record<string, any> }) {
+  const ceoOn = useFeatureSwitch(SWITCHES.ceoApproval);
   if (item.type === 'payment_link') {
     return (
       <div className="grid grid-cols-2 gap-2 text-xs">
@@ -62,7 +68,7 @@ function Preview({ item, p }: { item: QueueItem; p: Record<string, any> }) {
         <div><span className="text-muted-foreground">Tipo</span><p className="font-medium">{p.kind}</p></div>
         <div><span className="text-muted-foreground">PVP total</span><p>{eur(Number(p.total_pvp_eur) || 0)}</p></div>
         <div><span className="text-muted-foreground">Descrição</span><p>{p.description}</p></div>
-        {p.requires_ceo_approval && <p className="col-span-2 text-[hsl(var(--urgent))] font-medium">Acima de 8.000,00€ — requer aprovação do CEO</p>}
+        {ceoOn && p.requires_ceo_approval && <p className="col-span-2 text-[hsl(var(--urgent))] font-medium">Acima de 8.000,00€ — requer aprovação do CEO</p>}
       </div>
     );
   }
