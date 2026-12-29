@@ -3,6 +3,7 @@
 // Writes ONLY to the TCC database: NetHunt deal creation (official YT ID) and Calendar run
 // through the existing sync_queue / sync-worker flows.
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { bookingState, isViatorHold } from '../_shared/bokun.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_ROLE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -170,6 +171,14 @@ async function processEvent(sb: any, ev: { id: string; kind: Kind; payload: any 
     const { data: existing, error: fe } = await sb.from('leads').select('id, notes, tags, status').eq('bokun_confirmation_code', x.code).maybeSingle();
     if (fe) throw new Error(`Leitura da lead: ${fe.message}`);
     leadId = existing?.id ?? null;
+
+    // Same rule as the poll: only a booking Bókun reports as confirmed may create or update a lead.
+    const b = ev.payload?.booking ?? ev.payload;
+    const state = bookingState(b?.status, ((b?.activityBookings ?? b?.productBookings ?? []) as any[]).map((a) => a?.status));
+    if (ev.kind !== 'booking_cancelled' && (state !== 'confirmed' || (!existing && isViatorHold(x.name)))) {
+      await sb.from('bokun_events').update({ status: 'ignorado', lead_id: leadId, confirmation_code: x.code, processed_at: new Date().toISOString(), error_message: `Reserva não confirmada na Bókun (${state}) — sem alterações` }).eq('id', ev.id);
+      return;
+    }
 
     if (ev.kind === 'booking_cancelled') {
       if (!existing) throw new Error(`Cancelamento de ${x.code} sem lead correspondente no TCC`);

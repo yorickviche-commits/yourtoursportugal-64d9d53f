@@ -29,12 +29,13 @@ export async function bokunCall(method: string, path: string, body?: unknown): P
   return text ? JSON.parse(text) : {};
 }
 
-/** booking-search, paginated. Range values are epoch ms (format Bókun accepts). */
+/** booking-search, paginated. Range values are epoch ms (format Bókun accepts).
+ *  TIMEOUT is requested only so an expired Viator hold can archive the lead an older version created for it. */
 export async function searchBookings(filter: Record<string, unknown>, maxPages = 20): Promise<any[]> {
   const out: any[] = [];
   const pageSize = 50;
   for (let page = 1; page <= maxPages; page++) {
-    const r = await bokunCall('POST', '/booking.json/booking-search', { bookingRole: 'SELLER', bookingStatuses: ['RESERVED', 'CONFIRMED', 'CANCELLED'], page, pageSize, ...filter });
+    const r = await bokunCall('POST', '/booking.json/booking-search', { bookingRole: 'SELLER', bookingStatuses: ['RESERVED', 'CONFIRMED', 'CANCELLED', 'TIMEOUT'], page, pageSize, ...filter });
     const items = (r?.items ?? []) as any[];
     out.push(...items);
     if (items.length < pageSize || out.length >= (r?.totalHits ?? 0)) break;
@@ -47,15 +48,41 @@ const s = (v: unknown) => (v == null ? '' : String(v).trim());
 const num = (v: unknown) => { const x = Number(v); return Number.isFinite(x) ? x : null; };
 const msDate = (v: unknown) => (typeof v === 'number' && v > 0 ? new Date(v).toISOString().slice(0, 10) : null);
 
+// Status values checked against the live API (Dec 2026): booking-search items carry no booking-level
+// status, only productBookings[].status (CONFIRMED, CANCELLED, RESERVED, TIMEOUT, ABORTED); the single
+// booking endpoint also has a booking-level `status` with the same values.
+export type BokunState = 'confirmed' | 'cancelled' | 'reserved' | 'expired' | 'unknown';
+const CONFIRMED = new Set(['CONFIRMED', 'ARRIVED', 'NO_SHOW']);
+const PENDING = new Set(['RESERVED', 'REQUESTED', 'CART']);
+const EXPIRED = new Set(['TIMEOUT', 'TIMED_OUT', 'EXPIRED']);
+const up = (v: unknown) => (v == null ? '' : String(v).trim().toUpperCase());
+
+/** Only a booking Bókun itself reports as confirmed counts as confirmed; anything unrecognised is 'unknown'. */
+export function bookingState(bookingStatus: unknown, productStatuses: unknown[]): BokunState {
+  const top = up(bookingStatus), pbs = productStatuses.map(up);
+  if (top && !CONFIRMED.has(top)) {
+    return top === 'CANCELLED' ? 'cancelled' : PENDING.has(top) ? 'reserved' : EXPIRED.has(top) ? 'expired' : 'unknown';
+  }
+  if (!pbs.length) return top ? 'confirmed' : 'unknown';
+  if (pbs.some((p) => CONFIRMED.has(p))) return 'confirmed';
+  if (pbs.some((p) => PENDING.has(p))) return 'reserved';
+  if (pbs.every((p) => EXPIRED.has(p))) return 'expired';
+  if (pbs.every((p) => p === 'CANCELLED' || EXPIRED.has(p))) return 'cancelled';
+  return 'unknown';
+}
+/** Temporary Viator holds arrive with the customer name "Viator hold-<uuid>". */
+export const isViatorHold = (name: unknown) => /^\s*viator\s+hold-/i.test(String(name ?? ''));
+
 export interface BokunBooking {
-  code: string; status: 'confirmed' | 'cancelled'; name: string; email: string; phone: string; product: string;
+  code: string; status: BokunState; name: string; email: string; phone: string; product: string;
   start: string | null; end: string | null; time: string; adults: number; children: number; infants: number;
   lang: string; total: number | null; paid: number | null; currency: string; channel: string; extra: string[]; days: number;
 }
 
 export function normalizeBooking(it: any): BokunBooking {
   const pbs: any[] = it?.productBookings ?? [];
-  const live = pbs.filter((p) => String(p?.status).toUpperCase() !== 'CANCELLED');
+  const status = bookingState(it?.status, pbs.map((p) => p?.status));
+  const live = pbs.filter((p) => CONFIRMED.has(up(p?.status)));
   const use = live.length ? live : pbs;
   const first = use[0] ?? {};
   const starts = use.map((p) => msDate(p?.startDate)).filter(Boolean).sort() as string[];
@@ -85,7 +112,7 @@ export function normalizeBooking(it: any): BokunBooking {
   const start = starts[0] ?? null, end = ends.at(-1) ?? start;
   return {
     code: s(it?.confirmationCode),
-    status: pbs.length && !live.length ? 'cancelled' : 'confirmed',
+    status,
     name, email: s(c.email), phone: s(c.phoneNumber),
     product: use.map((p) => s(p?.product?.title)).filter(Boolean).join(' + ') || 'Produto Bókun',
     start, end, time, adults, children, infants,
@@ -109,7 +136,7 @@ function block(x: BokunBooking) {
   const money = (v: number | null) => (v == null ? '—' : `${v.toFixed(2)} ${x.currency}`);
   return [
     BLOCK_START,
-    x.status === 'cancelled' ? 'ESTADO: CANCELADO NA BÓKUN' : '',
+    x.status === 'cancelled' ? 'ESTADO: CANCELADO NA BÓKUN' : x.status === 'expired' ? 'ESTADO: RESERVA TEMPORÁRIA EXPIRADA NA BÓKUN' : '',
     `Confirmação Bókun: ${x.code}`,
     `Produto: ${x.product}`,
     `Data: ${x.start ?? '—'}${x.end && x.end !== x.start ? ` → ${x.end}` : ''}${x.time ? ` · Hora: ${x.time}` : ''}`,
@@ -137,16 +164,33 @@ const generalFields = (x: BokunBooking) => ({
   service_language: x.lang || null,
 });
 
-export type ApplyResult = 'created' | 'updated' | 'cancelled' | 'unchanged';
+export type ApplyResult = 'created' | 'updated' | 'cancelled' | 'unchanged' | 'skipped';
+
+/** Full scan: an unknown future booking is imported only when confirmed and created in the last 7 days
+ *  (a hold confirmed later without a new lastModified date); older history is never imported. */
+export const RECENT_UNKNOWN_MS = 7 * 86400000;
+export function importableUnknown(it: any, now: number): boolean {
+  const x = normalizeBooking(it);
+  const created = Number(it?.creationDate ?? it?.productBookings?.[0]?.bookingCreationDate);
+  return x.status === 'confirmed' && !isViatorHold(x.name) && Number.isFinite(created) && created > 0 && now - created <= RECENT_UNKNOWN_MS;
+}
 
 export async function applyBooking(sb: any, x: BokunBooking): Promise<{ result: ApplyResult; leadId: string | null }> {
   if (!x.code) throw new Error('Reserva sem confirmationCode');
+  // Not confirmed in Bókun (hold, aborted, error, unknown): never creates a lead nor touches an existing one.
+  if (x.status === 'reserved' || x.status === 'unknown') return { result: 'skipped', leadId: null };
   const hash = await bookingHash(x);
-  const { data: existing, error: fe } = await sb.from('leads').select('id, notes, tags, status, bokun_hash').eq('bokun_confirmation_code', x.code).maybeSingle();
+  const { data: existing, error: fe } = await sb.from('leads').select('id, notes, tags, status, bokun_hash, client_name, created_via, nethunt_stage').eq('bokun_confirmation_code', x.code).maybeSingle();
   if (fe) throw new Error(`Leitura da lead: ${fe.message}`);
   if (existing && existing.bokun_hash === hash) return { result: 'unchanged', leadId: existing.id };
 
-  if (x.status === 'cancelled') {
+  if (x.status === 'expired') {
+    // Only a lead this sync created for a hold that then timed out is archived; any other lead is left alone.
+    const holdLead = existing && existing.created_via === 'bokun' && isViatorHold(existing.client_name);
+    if (!holdLead) return { result: 'skipped', leadId: existing?.id ?? null };
+    if (existing.status === 'lost' || existing.nethunt_stage === 'OPERATIONS - Archive') return { result: 'unchanged', leadId: existing.id };
+  }
+  if (x.status === 'cancelled' || x.status === 'expired') {
     if (!existing) return { result: 'unchanged', leadId: null }; // never seen as confirmed: nothing to cancel
     const tags = Array.from(new Set([...(existing.tags ?? []), 'Cancelado']));
     const { error } = await sb.from('leads').update({
@@ -161,6 +205,7 @@ export async function applyBooking(sb: any, x: BokunBooking): Promise<{ result: 
     if (error) throw new Error(`Atualizar lead: ${error.message}`);
     return { result: 'updated', leadId: existing.id };
   }
+  if (isViatorHold(x.name)) return { result: 'skipped', leadId: null }; // safety net: a hold is never a lead
   const { data: created, error } = await sb.from('leads').insert({
     ...generalFields(x),
     client_name: x.name, email: x.email, phone: x.phone, destination: x.product, client_type: 'B2C',

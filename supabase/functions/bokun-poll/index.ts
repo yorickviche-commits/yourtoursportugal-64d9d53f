@@ -5,7 +5,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import {
-  searchBookings, normalizeBooking, applyBooking, bookingHash, alertAdmins, lisbonHour, isBusinessHour,
+  searchBookings, normalizeBooking, applyBooking, bookingHash, importableUnknown, alertAdmins, lisbonHour, isBusinessHour,
   BokunApiError, type BokunBooking,
 } from '../_shared/bokun.ts';
 
@@ -28,7 +28,7 @@ async function isAdminRequest(req: Request) {
 }
 
 async function processItems(items: any[], label: string) {
-  const counts = { seen: items.length, created: 0, updated: 0, cancelled: 0, unchanged: 0, errors: 0 };
+  const counts = { seen: items.length, created: 0, updated: 0, cancelled: 0, unchanged: 0, skipped: 0, errors: 0 };
   const errors: { code: string; error: string }[] = [];
   const changed: string[] = [];
   for (const it of items) {
@@ -37,7 +37,7 @@ async function processItems(items: any[], label: string) {
       x = normalizeBooking(it);
       const { result, leadId } = await applyBooking(sb, x);
       counts[result]++;
-      if (result !== 'unchanged') changed.push(`${x.code}:${result}`);
+      if (result !== 'unchanged' && result !== 'skipped') changed.push(`${x.code}:${result}`);
       void leadId;
     } catch (e) {
       counts.errors++;
@@ -121,7 +121,12 @@ Deno.serve(async (req) => {
       }
       for (const it of future) {
         const code = it?.confirmationCode;
-        if (!code || byCode.has(code) || !known.has(code)) continue; // unknown future bookings predate the cursor: not imported
+        if (!code || byCode.has(code)) continue;
+        if (!known.has(code)) {
+          // Unknown: only a confirmed booking created in the last 7 days (e.g. a hold confirmed later); never older history.
+          if (importableUnknown(it, now)) byCode.set(code, it);
+          continue;
+        }
         if ((await bookingHash(normalizeBooking(it))) !== known.get(code)) byCode.set(code, it);
       }
     }
