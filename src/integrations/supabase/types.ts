@@ -8755,6 +8755,15 @@ export type Database = {
         Args: { p_error?: string; p_id: number; p_success: boolean }
         Returns: boolean
       }
+      create_lead_version: {
+        Args: {
+          p_ai?: Json
+          p_from_version: number
+          p_lead_id: string
+          p_public_token?: string
+        }
+        Returns: number
+      }
       current_agent_key: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -9009,6 +9018,10 @@ export type Database = {
       resume_decision: { Args: { p_id: string }; Returns: undefined }
       run_report: { Args: { definition: Json }; Returns: Json }
       safe_iso_date: { Args: { p: string }; Returns: string }
+      set_live_version: {
+        Args: { p_lead_id: string; p_version: number }
+        Returns: Json
+      }
       show_limit: { Args: Record<PropertyKey, never>; Returns: number }
       show_trgm: { Args: { "": string }; Returns: string[] }
       sync_decision_source: {

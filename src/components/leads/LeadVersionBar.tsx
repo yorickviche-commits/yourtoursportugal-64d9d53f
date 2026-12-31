@@ -9,7 +9,7 @@ import {
   AlertDialogDescription, AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 import {
-  DbLeadVersion, useCreateLeadVersion, useDeleteLeadVersion, useRenameLeadVersion, usePromoteAiProposal,
+  DbLeadVersion, useCreateLeadVersion, useDeleteLeadVersion, useRenameLeadVersion, usePromoteAiProposal, useSetLiveVersion,
 } from '@/hooks/useLeadVersions';
 
 interface Props {
@@ -33,6 +33,8 @@ const LeadVersionBar = ({
   const renameVersion = useRenameLeadVersion();
   const deleteVersion = useDeleteLeadVersion();
   const promote = usePromoteAiProposal();
+  const setLive = useSetLiveVersion();
+  const [confirmLive, setConfirmLive] = useState<number | null>(null);
 
   const handlePromote = async (version: number) => {
     if (!confirm(`Tornar a proposta AI V${version} a versão LIVE?`)) return;
@@ -43,6 +45,19 @@ const LeadVersionBar = ({
       toast({ title: `V${version} é agora LIVE` });
     } catch (e: any) {
       toast({ title: 'Erro ao promover', description: e.message, variant: 'destructive' });
+    }
+  };
+  const handleSetLive = async () => {
+    const version = confirmLive;
+    setConfirmLive(null);
+    if (version == null) return;
+    try {
+      await setLive.mutateAsync({ leadId, version });
+      onSelect(version);
+      onToggleEditArchived(false);
+      toast({ title: `V${version} é agora LIVE`, description: `A V${liveVersion} ficou arquivada para consulta.` });
+    } catch (e: any) {
+      toast({ title: 'Erro ao tornar LIVE', description: e.message, variant: 'destructive' });
     }
   };
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -85,7 +100,7 @@ const LeadVersionBar = ({
       const prev = await deleteVersion.mutateAsync({ leadId, version: maxVersion });
       onSelect(prev);
       onToggleEditArchived(false);
-      toast({ title: `Versão V${maxVersion} apagada`, description: `A versão ${prev} voltou a ser LIVE.` });
+      toast({ title: `Versão V${maxVersion} apagada`, description: maxVersion === liveVersion ? `A versão ${prev} voltou a ser LIVE.` : `A V${prev} continua a ser a LIVE.` });
     } catch (e: any) {
       toast({ title: 'Erro ao apagar versão', description: e.message, variant: 'destructive' });
     }
@@ -166,6 +181,17 @@ const LeadVersionBar = ({
                     <ArrowUpCircle className="h-3 w-3" />Tornar LIVE
                   </button>
                 )}
+                {!v.is_ai_proposal && !isLive && versions.length > 0 && (
+                  <button
+                    onClick={() => setConfirmLive(v.version)}
+                    disabled={setLive.isPending}
+                    className="ml-1 px-1.5 py-1 text-[10px] font-semibold rounded border border-emerald-300 text-emerald-700 hover:bg-emerald-50 inline-flex items-center gap-0.5"
+                    title="Tornar esta versão a LIVE"
+                  >
+                    {setLive.isPending && setLive.variables?.version === v.version
+                      ? <Loader2 className="h-3 w-3 animate-spin" /> : <ArrowUpCircle className="h-3 w-3" />}Tornar LIVE
+                  </button>
+                )}
               </div>
             );
           })}
@@ -193,20 +219,46 @@ const LeadVersionBar = ({
               ? `A editar a versão arquivada — ${selected?.name || `V${selectedVersion}`}. As alterações ficam só nesta versão.`
               : `🔒 Versão arquivada — ${selected?.name || `V${selectedVersion}`} (só consulta)`}
           </span>
-          {!editingArchived && (
-            <Button variant="outline" size="sm" className="h-6 text-[11px]" onClick={() => onToggleEditArchived(true)}>
-              Editar esta versão
-            </Button>
-          )}
+          <span className="inline-flex items-center gap-1.5 shrink-0">
+            {!selected?.is_ai_proposal && !!selected && selected.id !== 'tmp' && (
+              <Button variant="outline" size="sm" className="h-6 text-[11px] gap-1 border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+                onClick={() => setConfirmLive(selectedVersion)} disabled={setLive.isPending}>
+                <ArrowUpCircle className="h-3 w-3" /> Tornar LIVE
+              </Button>
+            )}
+            {!editingArchived && (
+              <Button variant="outline" size="sm" className="h-6 text-[11px]" onClick={() => onToggleEditArchived(true)}>
+                Editar esta versão
+              </Button>
+            )}
+          </span>
         </div>
       )}
+
+      <AlertDialog open={confirmLive !== null}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Tornar {list.find(v => v.version === confirmLive)?.name || `V${confirmLive}`} a versão LIVE?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              O Total, Travel Planner, Custos, Proposta, Operações, calendário Reservas YT e YT CRM passam a ler esta versão.
+              A V{liveVersion} fica arquivada para consulta. Os pagamentos registados e os links de pagamento mantêm-se.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2 sm:gap-2">
+            <Button variant="outline" onClick={() => setConfirmLive(null)}>Cancelar</Button>
+            <Button onClick={handleSetLive}>Tornar LIVE</Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Apagar versão V{maxVersion}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Vai remover os dados gerais, travel plan e custos desta versão. A versão V{maxVersion - 1} volta a ser LIVE.
+              Vai remover os dados gerais, travel plan e custos desta versão. {maxVersion === liveVersion ? 'A versão anterior volta a ser LIVE.' : `A V${liveVersion} continua a ser a LIVE.`}
               Esta ação não pode ser revertida.
             </AlertDialogDescription>
           </AlertDialogHeader>

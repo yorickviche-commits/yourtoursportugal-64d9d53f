@@ -2,7 +2,8 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { auditLead, leadLabel, liveVersion, resolveLead } from "../lead";
-import { costingTotals, loadCeoApprovalEnabled, loadCosting } from "../costing";
+import { costingTotals, loadCeoApprovalEnabled, loadCosting, loadPvpOverride } from "../costing";
+import { effectiveTotalPvp } from "../../pvpOverride";
 import { enqueueAction } from "../queue";
 
 const KINDS = {
@@ -34,6 +35,8 @@ export default defineTool({
     const ver = liveVersion(lead);
 
     const totals = costingTotals(await loadCosting(supabase, lead, ver), undefined, await loadCeoApprovalEnabled(supabase));
+    // The manual total PVP of the LIVE version is the price in force.
+    const totalYt = effectiveTotalPvp(await loadPvpOverride(supabase, lead, ver), totals.pvp_eur);
     let amount = amount_eur ?? 0;
     if (kind === "custom") {
       if (!amount_eur) throw new ToolError("amount_eur is required when kind is 'custom'");
@@ -41,8 +44,8 @@ export default defineTool({
       amount = totals.optionals_pvp_eur;
       if (!amount) throw new ToolError("This lead has no optional lines in the costing");
     } else {
-      if (!totals.pvp_eur) throw new ToolError("The costing has no selling price yet — fill the costing first");
-      amount = Math.round(totals.pvp_eur * KINDS[kind] * 100) / 100;
+      if (!totalYt) throw new ToolError("The costing has no selling price yet — fill the costing first");
+      amount = Math.round(totalYt * KINDS[kind] * 100) / 100;
     }
 
     const { data: proposal } = await supabase
@@ -72,7 +75,7 @@ export default defineTool({
         trip_ref: leadLabel(lead),
         start_date: l.travel_dates ?? null,
         end_date: l.travel_end_date ?? null,
-        total_pvp_eur: totals.pvp_eur,
+        total_pvp_eur: totalYt,
         requires_ceo_approval: totals.requires_ceo_approval,
       },
     });

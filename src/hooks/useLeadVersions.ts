@@ -53,73 +53,52 @@ const invalidateLead = (qc: ReturnType<typeof useQueryClient>, leadId: string) =
   qc.invalidateQueries({ queryKey: ['leads_costing_summary'] });
   qc.invalidateQueries({ queryKey: ['proposals'] });
   qc.invalidateQueries({ queryKey: ['proposals_list'] });
+  qc.invalidateQueries({ queryKey: ['lead', leadId] });
+  qc.invalidateQueries({ queryKey: ['lead_proposal_totals', leadId] });
+  qc.invalidateQueries({ queryKey: ['lead_pvp_override', leadId] });
 };
 
-/** Creates version N+1 as a full copy of the live version (general data, planner, costing, travel plan). */
+/**
+ * Creates version N+1 as a full copy of the live version (general data, planner,
+ * costing, travel plan, proposal). Runs as ONE database operation: either the
+ * whole version is created or nothing is. Rows that already exist for the new
+ * version number are replaced instead of failing with a duplicate key.
+ */
 export const useCreateLeadVersion = () => {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ leadId, fromVersion }: { leadId: string; fromVersion: number }) => {
       const [{ data: leadRow, error: leadErr }, { data: versions }] = await Promise.all([
-        supabase.from('leads').select('*').eq('id', leadId).single(),
+        supabase.from('leads').select('yt_id, lead_code, client_name').eq('id', leadId).single(),
         supabase.from('lead_versions').select('version').eq('lead_id', leadId),
       ]);
       if (leadErr) throw leadErr;
-      const maxExisting = (versions || []).reduce((m: number, r: any) => Math.max(m, r.version), fromVersion);
-      const newVersion = maxExisting + 1;
-
-      const [planner, costing, plans] = await Promise.all([
-        supabase.from('lead_planner_data').select('*').eq('lead_id', leadId).eq('version', fromVersion),
-        supabase.from('lead_costing_data').select('*').eq('lead_id', leadId).eq('version', fromVersion),
-        supabase.from('travel_plans').select('*').eq('lead_id', leadId).eq('version', fromVersion),
-      ]);
-
-      const strip = (rows: any[] | null) =>
-        (rows || []).map(({ id: _id, created_at, updated_at, created_by, ...rest }: any) => ({
-          ...rest, lead_id: leadId, version: newVersion,
-        }));
-
-      const { data: srcVersionRow } = await supabase.from('lead_versions').select('*')
-        .eq('lead_id', leadId).eq('version', fromVersion).maybeSingle();
-      const ins = await Promise.all([
-        supabase.from('lead_versions').insert({
-          lead_id: leadId, version: newVersion, name: `V${newVersion}`,
-          general_data: pickGeneralData(leadRow) as any,
-          ...pickVersionContext(srcVersionRow || leadRow),
-        } as any),
-        strip(planner.data).length ? supabase.from('lead_planner_data').insert(strip(planner.data) as any) : Promise.resolve({ error: null } as any),
-        strip(costing.data).length ? supabase.from('lead_costing_data').insert(strip(costing.data) as any) : Promise.resolve({ error: null } as any),
-        strip(plans.data).length ? supabase.from('travel_plans').insert(strip(plans.data) as any) : Promise.resolve({ error: null } as any),
-      ]);
-      const failed = ins.find((r: any) => r?.error);
-      if (failed?.error) throw failed.error;
-
-      // Duplicar a proposta/itinerário digital da versão de origem, com
-      // public_token NOVO e em rascunho — o link antigo fica congelado.
-      const { data: srcProposal } = await supabase
-        .from('proposals').select('*').eq('lead_id', leadId).eq('version', fromVersion).maybeSingle();
-      if (srcProposal) {
-        const {
-          id: _pid, created_at: _pc, updated_at: _pu, created_by: _pb,
-          public_token: _pt, sent_at: _ps, approved_at: _pa, ...rest
-        } = srcProposal as any;
-        const { error: pErr } = await supabase.from('proposals').insert({
-          ...rest,
-          lead_id: leadId,
-          version: newVersion,
-          public_token: buildProposalToken((leadRow as any)?.yt_id || (leadRow as any)?.lead_code || 'ytp', newVersion, { client: (leadRow as any)?.client_name }),
-          status: 'draft',
-          sent_at: null,
-          approved_at: null,
-        } as any);
-        if (pErr) throw pErr;
-      }
-
-      const { error: upErr } = await supabase.from('leads').update({ active_version: newVersion } as any).eq('id', leadId);
-      if (upErr) throw upErr;
-      return newVersion;
+      const next = (versions || []).reduce((m: number, r: any) => Math.max(m, r.version), fromVersion) + 1;
+      // Link público novo e em rascunho — o link da versão de origem fica congelado.
+      const token = buildProposalToken((leadRow as any)?.yt_id || (leadRow as any)?.lead_code || 'ytp', next, { client: (leadRow as any)?.client_name });
+      const { data, error } = await supabase.rpc('create_lead_version' as any, {
+        p_lead_id: leadId, p_from_version: fromVersion, p_public_token: token,
+      } as any);
+      if (error) throw error;
+      return Number(data);
     },
     onSuccess: (_v, vars) => invalidateLead(qc, vars.leadId),
+  });
+};
+
+/** Makes any existing (non AI-proposal) version the LIVE one. Payments and payment links belong to the lead and are untouched. */
+export const useSetLiveVersion = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ leadId, version }: { leadId: string; version: number }) => {
+      const { error } = await supabase.rpc('set_live_version' as any, { p_lead_id: leadId, p_version: version } as any);
+      if (error) throw error;
+      return version;
+    },
+    onSuccess: (_d, vars) => {
+      invalidateLead(qc, vars.leadId);
+      qc.invalidateQueries({ queryKey: ['leads', vars.leadId] });
+    },
   });
 };
 
@@ -147,10 +126,11 @@ export const useDeleteLeadVersion = () => {
         supabase.from('leads').select('active_version').eq('id', leadId).maybeSingle(),
       ]);
       const target = (allVers || []).find((r: any) => r.version === version) as any;
-      const isProposal = !!target?.is_ai_proposal;
-      // Propostas AI nunca são LIVE: a versão LIVE mantém-se ao apagar uma.
+      const currentLive = Number((leadNow as any)?.active_version ?? 0);
+      // Propostas AI nunca são LIVE, e uma versão arquivada também não: a LIVE mantém-se ao apagar uma.
+      const isProposal = !!target?.is_ai_proposal || version !== currentLive;
       const prev = isProposal
-        ? Number((leadNow as any)?.active_version ?? 0)
+        ? currentLive
         : (allVers || []).filter((r: any) => !r.is_ai_proposal && r.version < version)
             .reduce((m: number, r: any) => Math.max(m, r.version), 0);
 

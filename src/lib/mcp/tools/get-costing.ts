@@ -2,13 +2,14 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { leadLabel, liveVersion, resolveLead } from "../lead";
-import { ACCOMMODATION_DAY, costingTotals, loadCeoApprovalEnabled, costingWarnings, loadCosting, loadMarginTargets, paymentsSummary } from "../costing";
+import { ACCOMMODATION_DAY, costingTotals, loadCeoApprovalEnabled, costingWarnings, loadCosting, loadMarginTargets, loadPvpOverride, paymentsSummary } from "../costing";
+import { effectiveTotalPvp } from "../../pvpOverride";
 
 export default defineTool({
   name: "get_costing",
   title: "Get costing",
   description:
-    "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals (accommodation vs itinerary net/PVP, expected profit by category targets, profit vs expected, informative combined margin), advisory warnings, total YT, deposited and outstanding. Day 0 is the accommodation block.",
+    "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals (pvp_eur is the sum of the lines; total_yt_eur is the price in force — the manual total pvp_override_eur when set; accommodation vs itinerary net/PVP, expected profit by category targets, profit vs expected, informative combined margin), advisory warnings, total YT, deposited and outstanding. Day 0 is the accommodation block.",
   inputSchema: {
     lead_id: z.string().optional().describe("Lead uuid."),
     lead_code: z.string().optional().describe("Lead code such as YT5130."),
@@ -26,6 +27,8 @@ export default defineTool({
     const totals = costingTotals(days, targets, await loadCeoApprovalEnabled(supabase));
     const warnings = costingWarnings(days, targets);
     const deposited = await paymentsSummary(supabase, lead);
+    const pvpOverride = await loadPvpOverride(supabase, lead, ver);
+    const totalYt = effectiveTotalPvp(pvpOverride, totals.pvp_eur);
 
     const payload = {
       lead: leadLabel(lead),
@@ -55,9 +58,10 @@ export default defineTool({
       })),
       totals: {
         ...totals,
-        total_yt_eur: totals.pvp_eur,
+        pvp_override_eur: pvpOverride,
+        total_yt_eur: totalYt,
         deposited_eur: deposited,
-        outstanding_eur: Math.round((totals.pvp_eur - deposited) * 100) / 100,
+        outstanding_eur: Math.round((totalYt - deposited) * 100) / 100,
       },
       warnings,
     };

@@ -177,6 +177,18 @@ export function costingTotals(days: CostDay[], targets: MarginTargets = DEFAULT_
   };
 }
 
+/** Manual total PVP of ONE version (null = use the calculated total). `lead_versions` is the source; `leads` mirrors LIVE. */
+export async function loadPvpOverride(supabase: SupabaseClient, lead: LeadRow, version: number): Promise<number | null> {
+  const { data } = await supabase
+    .from("lead_versions")
+    .select("pvp_override")
+    .eq("lead_id", lead.id)
+    .eq("version", version)
+    .maybeSingle();
+  const raw = data ? (data as any).pvp_override : version === Number(lead.active_version ?? 0) ? (lead as any).pvp_override : null;
+  return raw == null ? null : Number(raw);
+}
+
 export async function loadMarginTargets(supabase: SupabaseClient): Promise<MarginTargets> {
   const { data } = await supabase.from("system_settings").select("key, value")
     .eq("category", "operations").in("key", Object.values(MARGIN_TARGET_KEYS));

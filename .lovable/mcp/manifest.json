@@ -653,7 +653,7 @@
       {
         "name": "get_costing",
         "title": "Get costing",
-        "description": "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals (accommodation vs itinerary net/PVP, expected profit by category targets, profit vs expected, informative combined margin), advisory warnings, total YT, deposited and outstanding. Day 0 is the accommodation block.",
+        "description": "Read the costing of a lead: lines per day (service, supplier/FSE, unit cost, quantity, pax type, markup, selling price, optional yes/no), totals (pvp_eur is the sum of the lines; total_yt_eur is the price in force — the manual total pvp_override_eur when set; accommodation vs itinerary net/PVP, expected profit by category targets, profit vs expected, informative combined margin), advisory warnings, total YT, deposited and outstanding. Day 0 is the accommodation block.",
         "annotations": {
           "readOnlyHint": true,
           "idempotentHint": true,
@@ -675,6 +675,88 @@
               "description": "Version to read (default: LIVE version)."
             }
           },
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "set_pvp_override",
+        "title": "Set manual total PVP",
+        "description": "Set the manual total PVP (pvp_override) of one version of a lead, like typing the TOTAL PVP box in Costing. This exact amount becomes the price in force for that version (Total YT, outstanding, payment link amounts, YT CRM value) instead of the sum of the lines; it is never recalculated from a rounded per-person price. Send pvp_override = null to go back to the calculated total. Does not change any costing line, payment or payment link.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "lead_id": {
+              "type": "string",
+              "description": "Lead uuid."
+            },
+            "lead_code": {
+              "type": "string",
+              "description": "Lead code such as YT5510."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Version to change (default: LIVE version)."
+            },
+            "pvp_override": {
+              "anyOf": [
+                {
+                  "type": "number",
+                  "minimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Manual total PVP in EUR for the whole group, e.g. 25985.46. null removes the manual value."
+            }
+          },
+          "required": [
+            "pvp_override"
+          ],
+          "additionalProperties": false,
+          "$schema": "http://json-schema.org/draft-07/schema#"
+        },
+        "outputSchema": null
+      },
+      {
+        "name": "set_live_version",
+        "title": "Set LIVE version",
+        "description": "Make an existing version of a lead the LIVE one (leads.active_version), exactly like 'Tornar LIVE' in the TCC. The previous LIVE version is archived and stays readable; the lead then mirrors the trip data (dates, participants, destination, category, notes), routes, exact PDF and manual total PVP of the chosen version, and the header, Travel Planner, Costing, Proposal, Operations, Reservas YT calendar and YT CRM read it. Registered payments and payment links belong to the lead and are kept; client name, contacts, YT reference and stage are not changed. Only for a person's session: scheduled agent keys are refused, and AI proposals must be promoted by a person in the TCC.",
+        "annotations": {
+          "readOnlyHint": false,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        },
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "lead_id": {
+              "type": "string",
+              "description": "Lead uuid."
+            },
+            "lead_code": {
+              "type": "string",
+              "description": "Lead code such as YT5510."
+            },
+            "version": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Version number to make LIVE (e.g. 2 for V2). Must already exist."
+            }
+          },
+          "required": [
+            "version"
+          ],
           "additionalProperties": false,
           "$schema": "http://json-schema.org/draft-07/schema#"
         },

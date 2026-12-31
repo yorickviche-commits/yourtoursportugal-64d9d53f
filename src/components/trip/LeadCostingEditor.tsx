@@ -21,6 +21,7 @@ import CostingSmartImportDialog, { type ImportedCostRow } from './CostingSmartIm
 import type { PlannerDay, PeriodKey } from './TravelPlannerEditor';
 import { eur, num2 } from '@/lib/money';
 import { useMarginTargets } from '@/hooks/useMarginReference';
+import { committedMarginPvp, committedPerPaxPvp, committedTotalPvp } from '@/lib/pvpOverride';
 import { DEFAULT_MARGIN_TARGETS, lineBelowTarget, lineTarget, marginAnalysis } from '@/lib/marginReference';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
@@ -625,19 +626,22 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
   const [editPVP, setEditPVP] = useState<string>('');
   const [editPerPax, setEditPerPax] = useState<string>('');
 
+  // Só grava quando o valor da caixa foi mesmo alterado: sair de PVP / Pessoa
+  // ou da Margem sem mexer não recalcula o TOTAL PVP manual a partir de valores arredondados.
+  const [editShown, setEditShown] = useState<string>('');
   const commitMargin = () => {
-    const m = parseFloat(editMargin.replace(',', '.'));
-    if (!isNaN(m) && grandNet > 0) setPvpOverride(grandNet * (1 + m / 100));
+    const v = committedMarginPvp(editMargin, editShown, grandNet);
+    if (v !== undefined) setPvpOverride(v);
     setEditMargin('');
   };
   const commitPVP = () => {
-    const v = parseFloat(editPVP.replace(',', '.'));
-    if (!isNaN(v) && v >= 0) setPvpOverride(v);
+    const v = committedTotalPvp(editPVP, editShown);
+    if (v !== undefined) setPvpOverride(v);
     setEditPVP('');
   };
   const commitPerPax = () => {
-    const v = parseFloat(editPerPax.replace(',', '.'));
-    if (!isNaN(v) && v >= 0 && totalPax > 0) setPvpOverride(v * totalPax);
+    const v = committedPerPaxPvp(editPerPax, editShown, totalPax);
+    if (v !== undefined) setPvpOverride(v);
     setEditPerPax('');
   };
   const resetOverride = () => setPvpOverride(null);
@@ -1100,7 +1104,7 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
                 type="text"
                 inputMode="decimal"
                 value={editMargin !== '' ? editMargin : grandMargin.toFixed(1)}
-                onFocus={() => setEditMargin(grandMargin.toFixed(1))}
+                onFocus={() => { setEditShown(grandMargin.toFixed(1)); setEditMargin(grandMargin.toFixed(1)); }}
                 onChange={e => setEditMargin(e.target.value)}
                 onBlur={commitMargin}
                 onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
@@ -1120,7 +1124,7 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
                 type="text"
                 inputMode="decimal"
                 value={editPVP !== '' ? editPVP : grandPVP.toFixed(2)}
-                onFocus={() => setEditPVP(grandPVP.toFixed(2))}
+                onFocus={() => { setEditShown(grandPVP.toFixed(2)); setEditPVP(grandPVP.toFixed(2)); }}
                 onChange={e => setEditPVP(e.target.value)}
                 onBlur={commitPVP}
                 onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
@@ -1134,7 +1138,7 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
                 type="text"
                 inputMode="decimal"
                 value={editPerPax !== '' ? editPerPax : pvpPerPax.toFixed(2)}
-                onFocus={() => setEditPerPax(pvpPerPax.toFixed(2))}
+                onFocus={() => { setEditShown(pvpPerPax.toFixed(2)); setEditPerPax(pvpPerPax.toFixed(2)); }}
                 onChange={e => setEditPerPax(e.target.value)}
                 onBlur={commitPerPax}
                 onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
