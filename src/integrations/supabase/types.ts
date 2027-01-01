@@ -8858,6 +8858,10 @@ export type Database = {
       }
       gmail_labels_lock: { Args: { p_mailbox: string }; Returns: boolean }
       gmail_labels_seed: { Args: { p_mailbox: string }; Returns: number }
+      grant_invite_role: {
+        Args: { _invite_id: string; _role_code: string; _user_id: string }
+        Returns: undefined
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
