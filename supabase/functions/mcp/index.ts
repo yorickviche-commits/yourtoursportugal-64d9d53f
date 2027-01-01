@@ -971,7 +971,7 @@ import { defineTool as defineTool14, ToolError as ToolError17 } from "npm:@lovab
 import { z as z12 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/pdf.ts
-import jsPDF from "npm:jspdf@^4.2.1";
+import { jsPDF } from "npm:jspdf@^4.2.1";
 
 // src/lib/proposalPdfI18n.ts
 var en = {
@@ -1749,10 +1749,16 @@ var export_travel_plan_pdf_default = defineTool14({
     if (error) throw new ToolError17(error.message);
     if (!proposal) throw new ToolError17(`No proposal found for ${leadLabel(lead6)} version ${ver}`);
     const p = proposal;
-    const built = await buildTravelPlanPdf(
-      { ...p, language: language || p.language, client_name: p.client_name || lead6.client_name },
-      { hideOptionals: Boolean(hide_optionals) }
-    );
+    let built;
+    try {
+      built = await buildTravelPlanPdf(
+        { ...p, language: language || p.language, client_name: p.client_name || lead6.client_name },
+        { hideOptionals: Boolean(hide_optionals) }
+      );
+    } catch (error2) {
+      const message = error2 instanceof Error ? error2.message : String(error2);
+      throw new ToolError17(`PDF build failed: ${message}`);
+    }
     const code = leadLabel(lead6);
     const title = String(p.title || "Travel Plan").replace(/\*\*/g, "");
     const fileName = `${safe(code)} - ${safe(String(lead6.client_name || ""))} - ${safe(title)}.pdf`;
@@ -2399,6 +2405,112 @@ import { z as z20 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/travelPlan.ts
 import { ToolError as ToolError27 } from "npm:@lovable.dev/mcp-js@0.26.1";
+
+// src/lib/travelPlanDates.ts
+var DAY_MS = 864e5;
+var MONTHS2 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+var ISO_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+var LABEL_DATE = /^(\d{1,2})\s+([A-Za-z]{3})\s+(\d{4})$/;
+function parseDate(value) {
+  const raw = value?.trim();
+  if (!raw) return null;
+  let year, month, day;
+  const iso = raw.match(ISO_DATE);
+  const label = raw.match(LABEL_DATE);
+  if (iso) {
+    year = Number(iso[1]);
+    month = Number(iso[2]);
+    day = Number(iso[3]);
+  } else if (label) {
+    year = Number(label[3]);
+    month = MONTHS2.findIndex((m) => m.toLowerCase() === label[2].toLowerCase()) + 1;
+    day = Number(label[1]);
+    if (!month) return null;
+  } else return null;
+  const time = Date.UTC(year, month - 1, day);
+  const date = new Date(time);
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return time;
+}
+var formatIso = (time) => new Date(time).toISOString().slice(0, 10);
+var formatLabel = (time) => {
+  const date = new Date(time);
+  return `${String(date.getUTCDate()).padStart(2, "0")} ${MONTHS2[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+};
+var formatLike = (original, time) => ISO_DATE.test(original.trim()) ? formatIso(time) : formatLabel(time);
+var toTravelPlanDateIso = (value) => {
+  const time = parseDate(value);
+  return time === null ? null : formatIso(time);
+};
+var travelPlanDateAtIndex = (startDate, index) => {
+  const start = parseDate(startDate);
+  return start === null ? "" : formatLabel(start + index * DAY_MS);
+};
+function nextTravelPlanDayDate(days2, startDate) {
+  for (let i = days2.length - 1; i >= 0; i--) {
+    const raw = days2[i].date?.trim();
+    const time = parseDate(raw);
+    if (raw && time !== null) return formatLike(raw, time + DAY_MS);
+  }
+  return travelPlanDateAtIndex(startDate, days2.length);
+}
+function hasConsecutiveDates(days2) {
+  let previousTime = null;
+  let previousIndex = 0;
+  for (let i = 0; i < days2.length; i++) {
+    const raw = days2[i].date?.trim();
+    if (!raw) continue;
+    const time = parseDate(raw);
+    if (time === null) return false;
+    if (previousTime !== null && time !== previousTime + (i - previousIndex) * DAY_MS) return false;
+    previousTime = time;
+    previousIndex = i;
+  }
+  return true;
+}
+function fillMissingDates(days2, start) {
+  let changed = false;
+  const next = days2.map((day, i) => {
+    if (day.date?.trim()) return day;
+    changed = true;
+    return { ...day, date: formatLabel(start + i * DAY_MS) };
+  });
+  return changed ? next : days2;
+}
+function syncTravelPlanDates(days2, startDate, anchorDate) {
+  const start = parseDate(startDate);
+  if (start === null || !days2.length) return days2;
+  const anchor = parseDate(anchorDate);
+  if (anchor === null && !hasConsecutiveDates(days2)) return fillMissingDates(days2, start);
+  const delta = anchor === null ? null : Math.round((start - anchor) / DAY_MS);
+  let changed = false;
+  const next = days2.map((day, i) => {
+    const raw = day.date?.trim();
+    if (!raw) {
+      changed = true;
+      return { ...day, date: formatLabel(start + i * DAY_MS) };
+    }
+    if (delta === 0) return day;
+    const current = parseDate(raw);
+    if (current === null) return day;
+    const time = delta === null ? start + i * DAY_MS : current + delta * DAY_MS;
+    const date = formatLike(raw, time);
+    if (date === day.date) return day;
+    changed = true;
+    return { ...day, date };
+  });
+  return changed ? next : days2;
+}
+function moveTravelPlanDay(days2, from, to) {
+  if (from === to || from < 0 || from >= days2.length) return days2;
+  const dates = days2.map((day) => day.date);
+  const next = [...days2];
+  const [moved] = next.splice(from, 1);
+  next.splice(Math.min(Math.max(to, 0), next.length), 0, moved);
+  return next.map((day, i) => day.date === dates[i] ? day : { ...day, date: dates[i] });
+}
+
+// src/lib/mcp/travelPlan.ts
 var bulletText = (b) => typeof b === "string" ? b : String(b?.text ?? "");
 async function loadPlan(supabase, lead6, version) {
   const { data, error } = await supabase.from("travel_plans").select("id, trip_title, narrative, days, extra_instructions").eq("lead_id", lead6.id).eq("version", version).order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -2408,6 +2520,7 @@ async function loadPlan(supabase, lead6, version) {
     try {
       const parsed = JSON.parse(data.extra_instructions);
       meta = {
+        ...parsed,
         closing: parsed.closing ?? {},
         language: String(parsed.language ?? "EN")
       };
@@ -2417,12 +2530,17 @@ async function loadPlan(supabase, lead6, version) {
     }
   }
   const days2 = Array.isArray(data?.days) ? data.days : [];
+  const travelDates = typeof lead6.travel_dates === "string" ? String(lead6.travel_dates) : null;
+  const datesType = String(lead6.dates_type ?? "concrete");
+  const canSyncDates = datesType === "concrete" && Boolean(toTravelPlanDateIso(travelDates));
+  const syncedDays = canSyncDates ? syncTravelPlanDates(days2, travelDates, typeof meta.dates_anchor === "string" ? meta.dates_anchor : null) : days2;
+  if (canSyncDates) meta.dates_anchor = toTravelPlanDateIso(travelDates);
   const plan = {
     trip_title: String(data?.trip_title ?? ""),
     narrative: String(data?.narrative ?? ""),
     cover_image: meta.cover_image ?? null,
     brand_logo: meta.brand_logo ?? null,
-    days: days2
+    days: syncedDays
   };
   return {
     plan,
@@ -2438,11 +2556,14 @@ async function savePlan(supabase, lead6, version, plan, meta, sc) {
   const endDate = plan.days[plan.days.length - 1]?.date || sc.travelEndDate || null;
   const lang = (meta.language || sc.language || "EN").toLowerCase().slice(0, 2);
   const paxStr = buildParticipantsLabel(sc.pax, sc.paxChildren, lang);
+  const datesAnchor = toTravelPlanDateIso(sc.travelDates);
   const metadata = JSON.stringify({
+    ...meta,
     cover_image: plan.cover_image || null,
     brand_logo: plan.brand_logo || null,
     closing: meta.closing || {},
-    language: meta.language || sc.language || "EN"
+    language: meta.language || sc.language || "EN",
+    ...datesAnchor ? { dates_anchor: datesAnchor } : {}
   });
   const planPayload2 = {
     lead_id: lead6.id,
@@ -3269,16 +3390,19 @@ var update_travel_plan_day_default = defineTool29({
       if (idx === -1) throw new ToolError35(`Day ${day_number} does not exist. Existing days: ${days2.map((d) => d.day_number).join(", ") || "(none)"}`);
       days2[idx] = apply(days2[idx]);
     } else if (action === "add") {
-      const fresh = apply({ day_number, title: "", bullets: [] });
-      days2.splice(Math.min(Math.max(day_number - 1, 0), days2.length), 0, fresh);
+      const insertAt = Math.min(Math.max(day_number - 1, 0), days2.length);
+      const canAutoDate = !l.dates_type || l.dates_type === "concrete";
+      const date = canAutoDate ? nextTravelPlanDayDate(days2.slice(0, insertAt), typeof l.travel_dates === "string" ? l.travel_dates : null) : "";
+      const fresh = apply({ day_number, title: "", bullets: [], date: date || void 0 });
+      days2.splice(insertAt, 0, fresh);
     } else if (action === "remove") {
       if (idx === -1) throw new ToolError35(`Day ${day_number} does not exist`);
       days2.splice(idx, 1);
     } else {
       if (idx === -1) throw new ToolError35(`Day ${day_number} does not exist`);
       if (!move_to) throw new ToolError35("move_to is required when action is 'move'");
-      const [moved] = days2.splice(idx, 1);
-      days2.splice(Math.min(Math.max(move_to - 1, 0), days2.length), 0, moved);
+      const reordered = moveTravelPlanDay(days2, idx, Math.min(Math.max(move_to - 1, 0), days2.length - 1));
+      days2.splice(0, days2.length, ...reordered);
     }
     const renumbered = days2.map((d, i) => ({ ...d, day_number: i + 1 }));
     const next = { ...plan, days: renumbered };
@@ -4022,7 +4146,7 @@ import { z as z36 } from "npm:zod@^3.25.76";
 // supabase/functions/_shared/workbenchScope.ts
 var lisbonToday = (now = /* @__PURE__ */ new Date()) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Lisbon", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 var workbenchSide = (l) => /^OPERATIONS/i.test(l.nethunt_stage || "") || !/^SALES/i.test(l.nethunt_stage || "") && l.status === "won" ? "ops" : "sales";
-var MONTHS2 = { jan: 1, january: 1, janeiro: 1, enero: 1, feb: 2, february: 2, fevereiro: 2, febrero: 2, mar: 3, march: 3, marco: 3, marzo: 3, apr: 4, april: 4, abril: 4, may: 5, maio: 5, mayo: 5, jun: 6, june: 6, junho: 6, junio: 6, jul: 7, july: 7, julho: 7, julio: 7, aug: 8, august: 8, agosto: 8, sep: 9, sept: 9, september: 9, setembro: 9, septiembre: 9, oct: 10, october: 10, outubro: 10, octubre: 10, nov: 11, november: 11, novembro: 11, noviembre: 11, dec: 12, december: 12, dezembro: 12, diciembre: 12 };
+var MONTHS3 = { jan: 1, january: 1, janeiro: 1, enero: 1, feb: 2, february: 2, fevereiro: 2, febrero: 2, mar: 3, march: 3, marco: 3, marzo: 3, apr: 4, april: 4, abril: 4, may: 5, maio: 5, mayo: 5, jun: 6, june: 6, junho: 6, junio: 6, jul: 7, july: 7, julho: 7, julio: 7, aug: 8, august: 8, agosto: 8, sep: 9, sept: 9, september: 9, setembro: 9, septiembre: 9, oct: 10, october: 10, outubro: 10, octubre: 10, nov: 11, november: 11, novembro: 11, noviembre: 11, dec: 12, december: 12, dezembro: 12, diciembre: 12 };
 var pad = (n) => String(n).padStart(2, "0");
 var validIso = (y, m, d) => {
   const dt = new Date(Date.UTC(y, m - 1, d));
@@ -4044,9 +4168,9 @@ function parseTravelDate(raw) {
   const n = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const year = n.match(/\b(20\d{2})\b/);
   if (!year) return null;
-  const mon = Object.keys(MONTHS2).sort((a, b) => b.length - a.length).find((k) => new RegExp(`\\b${k}\\b`).test(n));
+  const mon = Object.keys(MONTHS3).sort((a, b) => b.length - a.length).find((k) => new RegExp(`\\b${k}\\b`).test(n));
   if (!mon) return null;
-  const month = MONTHS2[mon];
+  const month = MONTHS3[mon];
   if (/\b(ultima|last)\s+(semana|week)\b/.test(n)) {
     const d2 = validIso(+year[1], month, 24);
     return d2 ? { date: d2, estimated: true } : null;

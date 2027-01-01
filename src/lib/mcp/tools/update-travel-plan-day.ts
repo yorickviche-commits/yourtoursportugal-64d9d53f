@@ -4,6 +4,7 @@ import { supabaseForUser } from "../supabase";
 import { auditLead, leadLabel, resolveLead } from "../lead";
 import { resolveWriteVersion } from "../agent";
 import { loadPlan, planPayload, savePlan, type PlanDay } from "../travelPlan";
+import { moveTravelPlanDay, nextTravelPlanDayDate } from "../../travelPlanDates";
 
 export default defineTool({
   name: "update_travel_plan_day",
@@ -51,16 +52,19 @@ export default defineTool({
       if (idx === -1) throw new ToolError(`Day ${day_number} does not exist. Existing days: ${days.map((d) => d.day_number).join(", ") || "(none)"}`);
       days[idx] = apply(days[idx]);
     } else if (action === "add") {
-      const fresh: PlanDay = apply({ day_number, title: "", bullets: [] });
-      days.splice(Math.min(Math.max(day_number - 1, 0), days.length), 0, fresh);
+      const insertAt = Math.min(Math.max(day_number - 1, 0), days.length);
+      const canAutoDate = !l.dates_type || l.dates_type === "concrete";
+      const date = canAutoDate ? nextTravelPlanDayDate(days.slice(0, insertAt), typeof l.travel_dates === "string" ? l.travel_dates : null) : "";
+      const fresh: PlanDay = apply({ day_number, title: "", bullets: [], date: date || undefined });
+      days.splice(insertAt, 0, fresh);
     } else if (action === "remove") {
       if (idx === -1) throw new ToolError(`Day ${day_number} does not exist`);
       days.splice(idx, 1);
     } else {
       if (idx === -1) throw new ToolError(`Day ${day_number} does not exist`);
       if (!move_to) throw new ToolError("move_to is required when action is 'move'");
-      const [moved] = days.splice(idx, 1);
-      days.splice(Math.min(Math.max(move_to - 1, 0), days.length), 0, moved);
+      const reordered = moveTravelPlanDay(days, idx, Math.min(Math.max(move_to - 1, 0), days.length - 1));
+      days.splice(0, days.length, ...reordered);
     }
 
     const renumbered = days.map((d, i) => ({ ...d, day_number: i + 1 }));

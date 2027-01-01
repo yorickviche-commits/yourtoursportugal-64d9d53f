@@ -1,6 +1,7 @@
 import { ToolError } from "@lovable.dev/mcp-js";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { buildParticipantsLabel } from "../../lib/participantsLabel";
+import { syncTravelPlanDates, toTravelPlanDateIso } from "../../lib/travelPlanDates";
 import { APP_ORIGIN, leadLabel, type LeadRow } from "./lead";
 
 /**
@@ -37,6 +38,8 @@ export interface PlanData {
 export interface PlanMeta {
   closing: Record<string, unknown>;
   language: string;
+  dates_anchor?: string | null;
+  [key: string]: unknown;
 }
 
 export interface LoadedPlan {
@@ -69,9 +72,10 @@ export async function loadPlan(
     try {
       const parsed = JSON.parse((data as any).extra_instructions) as Record<string, unknown>;
       meta = {
+        ...parsed,
         closing: (parsed.closing as Record<string, unknown>) ?? {},
         language: String(parsed.language ?? "EN"),
-      };
+      } as PlanMeta;
       (meta as any).cover_image = parsed.cover_image ?? null;
       (meta as any).brand_logo = parsed.brand_logo ?? null;
     } catch {
@@ -80,12 +84,19 @@ export async function loadPlan(
   }
 
   const days = (Array.isArray((data as any)?.days) ? (data as any).days : []) as PlanDay[];
+  const travelDates = typeof (lead as any).travel_dates === "string" ? String((lead as any).travel_dates) : null;
+  const datesType = String((lead as any).dates_type ?? "concrete");
+  const canSyncDates = datesType === "concrete" && Boolean(toTravelPlanDateIso(travelDates));
+  const syncedDays = canSyncDates
+    ? syncTravelPlanDates(days, travelDates, typeof meta.dates_anchor === "string" ? meta.dates_anchor : null)
+    : days;
+  if (canSyncDates) meta.dates_anchor = toTravelPlanDateIso(travelDates);
   const plan: PlanData = {
     trip_title: String((data as any)?.trip_title ?? ""),
     narrative: String((data as any)?.narrative ?? ""),
     cover_image: ((meta as any).cover_image as PlanImage | null) ?? null,
     brand_logo: ((meta as any).brand_logo as string | null) ?? null,
-    days,
+    days: syncedDays,
   };
 
   return {
@@ -124,11 +135,14 @@ export async function savePlan(
   const endDate = plan.days[plan.days.length - 1]?.date || sc.travelEndDate || null;
   const lang = (meta.language || sc.language || "EN").toLowerCase().slice(0, 2);
   const paxStr = buildParticipantsLabel(sc.pax, sc.paxChildren, lang);
+  const datesAnchor = toTravelPlanDateIso(sc.travelDates);
   const metadata = JSON.stringify({
+    ...meta,
     cover_image: plan.cover_image || null,
     brand_logo: plan.brand_logo || null,
     closing: meta.closing || {},
     language: meta.language || sc.language || "EN",
+    ...(datesAnchor ? { dates_anchor: datesAnchor } : {}),
   });
 
   const planPayload = {

@@ -87,6 +87,7 @@ import { format, parse, isValid } from 'date-fns';
 import { buildProposalToken } from '@/lib/proposalVersion';
 import { eur as fmtEur } from '@/lib/money';
 import { buildParticipantsLabel } from '@/lib/participantsLabel';
+import { syncTravelPlanDates, toTravelPlanDateIso, nextTravelPlanDayDate, removeTravelPlanDay, travelPlanDateAtIndex } from '@/lib/travelPlanDates';
 
 export { toMapEmbedSrc };
 
@@ -893,9 +894,13 @@ const TravelPlanProposal = ({
   // descartado para que editar/gravar a versão N nunca escreva o conteúdo
   // de outra versão.
   const hydratedRef = useRef<string>('');
+  const planMetadataRef = useRef<Record<string, any>>({});
+  const datesAnchorRef = useRef<string | null>(null);
   const versionKey = `${leadId}:${version}`;
   useEffect(() => {
     hydratedRef.current = '';
+    planMetadataRef.current = {};
+    datesAnchorRef.current = null;
     planUndo.reset(null);
     setClosing(DEFAULT_CLOSING);
     setWetravelCheckoutUrl(null);
@@ -905,12 +910,30 @@ const TravelPlanProposal = ({
   useEffect(() => {
     if (!template) return;
     planUndo.reset(structuredClone(template.plan));
-    try { const meta = JSON.parse(template.metadata || '{}'); setClosing({ ...DEFAULT_CLOSING, ...meta.closing }); if (meta.language) setLanguage(meta.language); } catch { /* No metadata yet. */ }
+    try {
+      const meta = JSON.parse(template.metadata || '{}');
+      planMetadataRef.current = meta && typeof meta === 'object' ? meta : {};
+      datesAnchorRef.current = typeof meta?.dates_anchor === 'string' ? meta.dates_anchor : null;
+      setClosing({ ...DEFAULT_CLOSING, ...meta.closing });
+      if (meta.language) setLanguage(meta.language);
+    } catch { /* No metadata yet. */ }
     // Template is mounted with its execution ID as key; edits must not rehydrate it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (template && plan) template.onChange(plan, JSON.stringify({ closing, language }));
+    if (template && plan) {
+      const datesAnchor = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
+      const metadata = {
+        ...planMetadataRef.current,
+        cover_image: plan.cover_image || null,
+        brand_logo: plan.brand_logo || null,
+        closing,
+        language,
+        ...(datesAnchor ? { dates_anchor: datesAnchor } : {}),
+      };
+      planMetadataRef.current = metadata;
+      template.onChange(plan, JSON.stringify(metadata));
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan, closing, language]);
   if (savedPlan && !plan && hydratedRef.current !== versionKey) {
@@ -922,6 +945,8 @@ const TravelPlanProposal = ({
     let brand_logo: string | undefined;
     try {
       const meta = savedPlan.extra_instructions ? JSON.parse(savedPlan.extra_instructions) : null;
+      planMetadataRef.current = meta && typeof meta === 'object' ? meta : {};
+      datesAnchorRef.current = typeof meta?.dates_anchor === 'string' ? meta.dates_anchor : null;
       if (meta?.cover_image) cover_image = meta.cover_image;
       if (meta?.brand_logo) brand_logo = meta.brand_logo;
       if (meta?.closing) {
@@ -939,26 +964,16 @@ const TravelPlanProposal = ({
     setPlan({ trip_title: savedPlan.trip_title || '', narrative: savedPlan.narrative || '', cover_image, brand_logo, days });
   }
 
-  // Auto-sync per-day dates when concrete travel dates change in "Dados Gerais".
-  // Ensures the Travel Planner + generated PDF reflect the latest dates.
+  // Saved day dates are authoritative. A real trip-start change shifts all
+  // days by the same delta; dates_anchor makes this work after a closed Planner.
   useEffect(() => {
     if (!plan || !plan.days || plan.days.length === 0) return;
-    if (datesType !== 'concrete' || !travelDates) return;
-    // Parse ISO YYYY-MM-DD in UTC to avoid timezone shifts
-    const iso = travelDates.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!iso) return;
-    const startUTC = Date.UTC(+iso[1], +iso[2] - 1, +iso[3]);
-    const fmt = (d: Date) => {
-      const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-      return `${String(d.getUTCDate()).padStart(2,'0')} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-    };
-    const newDays = plan.days.map((d, i) => {
-      const dt = new Date(startUTC + i * 86400000);
-      const computed = fmt(dt);
-      return d.date === computed ? d : { ...d, date: computed };
-    });
-    const changed = newDays.some((d, i) => d.date !== plan.days[i].date);
-    if (changed) setPlan({ ...plan, days: newDays });
+    if (datesType !== 'concrete') return;
+    const currentAnchor = toTravelPlanDateIso(travelDates);
+    if (!currentAnchor) return;
+    const newDays = syncTravelPlanDates(plan.days, currentAnchor, datesAnchorRef.current);
+    datesAnchorRef.current = currentAnchor;
+    if (newDays !== plan.days) setPlan({ ...plan, days: newDays });
   }, [plan, travelDates, datesType]);
 
   const missingFields: string[] = [];
@@ -1270,8 +1285,19 @@ const TravelPlanProposal = ({
       const endDate = planToSave.days[planToSave.days.length - 1]?.date || travelEndDate || null;
       const proposalLang = (language || 'EN').toLowerCase().slice(0, 2);
       const paxStr = buildParticipantsLabel(pax, paxChildren, proposalLang);
-      // Store cover_image in extra_instructions as JSON metadata
-      const metadata = JSON.stringify({ cover_image: planToSave.cover_image || null, brand_logo: planToSave.brand_logo || null, closing, language });
+      // Store cover_image in extra_instructions as JSON metadata, preserving other keys.
+      const datesAnchor = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
+      const metadataObject = {
+        ...planMetadataRef.current,
+        cover_image: planToSave.cover_image || null,
+        brand_logo: planToSave.brand_logo || null,
+        closing,
+        language,
+        ...(datesAnchor ? { dates_anchor: datesAnchor } : {}),
+      };
+      planMetadataRef.current = metadataObject;
+      datesAnchorRef.current = datesAnchor;
+      const metadata = JSON.stringify(metadataObject);
       if (template) { await template.onSave(planToSave, metadata); toast({ title: 'Versão do produto guardada' }); return; }
       const { data: existingPlanRow } = await supabase
         .from('travel_plans').select('id').eq('lead_id', leadId)
@@ -1423,6 +1449,9 @@ const TravelPlanProposal = ({
   // Edit helpers
   const updateDay = (dayIdx: number, updates: Partial<ProposalDay>) => {
     if (!plan) return;
+    if (Object.prototype.hasOwnProperty.call(updates, 'date')) {
+      datesAnchorRef.current = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
+    }
     const newDays = [...plan.days];
     newDays[dayIdx] = { ...newDays[dayIdx], ...updates };
     setPlan({ ...plan, days: newDays });
@@ -1454,14 +1483,12 @@ const TravelPlanProposal = ({
 
   // ─── Manual mode helpers ─────────────────────────────
   const dateForDayIndex = (index: number): string => {
-    const iso = (travelDates || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (!iso || datesType !== 'concrete') return '';
-    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-    const d = new Date(Date.UTC(+iso[1], +iso[2] - 1, +iso[3]) + index * 86400000);
-    return `${String(d.getUTCDate()).padStart(2, '0')} ${months[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    if (datesType !== 'concrete') return '';
+    return travelPlanDateAtIndex(travelDates, index);
   };
 
   const startManualPlan = () => {
+    datesAnchorRef.current = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
     setPlan({
       trip_title: destination ? `${destination} — ${clientName}` : clientName,
       narrative: '',
@@ -1471,6 +1498,7 @@ const TravelPlanProposal = ({
   };
 
   const addManualDay = () => {
+    datesAnchorRef.current = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
     setPlan(p => {
       const base = p || { trip_title: destination || clientName, narrative: '', days: [] };
       const index = base.days.length;
@@ -1479,7 +1507,7 @@ const TravelPlanProposal = ({
         days: [...base.days, {
           day_number: index + 1,
           title: '',
-          date: dateForDayIndex(index),
+          date: datesType === 'concrete' ? nextTravelPlanDayDate(base.days, travelDates) : '',
           subtitle: '',
           bullets: [{ text: '' }],
           overnight: '',
@@ -1494,12 +1522,19 @@ const TravelPlanProposal = ({
     const target = pickerTarget;
     setPickerTarget(null);
     if (target === null) return;
+    datesAnchorRef.current = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
     setPlan(p => {
       const base = p || { trip_title: destination || clientName, narrative: '', days: [] };
       if (target === 'new') {
         const index = base.days.length;
-        const days = productToProposalDays(product, { dayNumber: index + 1, date: dateForDayIndex(index) });
-        return { ...base, days: [...base.days, ...days.map((d, i) => ({ ...d, date: dateForDayIndex(index + i) }))] };
+        const productDays = productToProposalDays(product, { dayNumber: index + 1, date: dateForDayIndex(index) });
+        let previousDays = base.days;
+        const days = productDays.map(d => {
+          const next = { ...d, date: datesType === 'concrete' ? nextTravelPlanDayDate(previousDays, travelDates) : '' };
+          previousDays = [...previousDays, next];
+          return next;
+        });
+        return { ...base, days: [...base.days, ...days] };
       }
       const days = [...base.days];
       const current = days[target];
@@ -1520,11 +1555,10 @@ const TravelPlanProposal = ({
   };
 
   const removeDay = (dayIdx: number) => {
+    datesAnchorRef.current = toTravelPlanDateIso(travelDates) || datesAnchorRef.current;
     setPlan(p => {
       if (!p) return p;
-      const days = p.days
-        .filter((_, i) => i !== dayIdx)
-        .map((d, i) => ({ ...d, day_number: i + 1, date: dateForDayIndex(i) || d.date }));
+      const days = removeTravelPlanDay(p.days, dayIdx);
       return { ...p, days };
     });
   };

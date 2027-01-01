@@ -8,7 +8,7 @@
  * about) and searchable text. Fine spacing may differ slightly from the
  * browser print.
  */
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 import { getPdfDict } from "../../lib/proposalPdfI18n";
 import { resolveClosingText } from "../../lib/closingTermsI18n";
 import { getHotelsDict, resolveHotelsText, mergeProposalHotels } from "../../lib/proposalHotelsI18n";

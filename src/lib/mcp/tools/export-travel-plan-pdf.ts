@@ -40,10 +40,16 @@ export default defineTool({
     if (!proposal) throw new ToolError(`No proposal found for ${leadLabel(lead)} version ${ver}`);
 
     const p = proposal as any;
-    const built = await buildTravelPlanPdf(
-      { ...p, language: language || p.language, client_name: p.client_name || lead.client_name },
-      { hideOptionals: Boolean(hide_optionals) },
-    );
+    let built: Awaited<ReturnType<typeof buildTravelPlanPdf>>;
+    try {
+      built = await buildTravelPlanPdf(
+        { ...p, language: language || p.language, client_name: p.client_name || lead.client_name },
+        { hideOptionals: Boolean(hide_optionals) },
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      throw new ToolError(`PDF build failed: ${message}`);
+    }
 
     const code = leadLabel(lead);
     const title = String(p.title || "Travel Plan").replace(/\*\*/g, "");
