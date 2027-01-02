@@ -118,6 +118,10 @@ const LeadOperationsEditor = ({ activeVersion, leadId, leadCode, pvpTotal = 0, s
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [activeUploadKey, setActiveUploadKey] = useState<string | null>(null);
   const initialized = useRef(false);
+  // Linhas removidas à mão e Reais editados à mão: só estes podem apagar linhas ou reescrever o Real,
+  // para não desfazer o que as despesas do guia escreveram nas Operações com o editor aberto.
+  const removedKeys = useRef(new Set<string>());
+  const realEdited = useRef(new Set<string>());
   const [guidePdfOpen, setGuidePdfOpen] = useState(false);
 
 
@@ -248,7 +252,40 @@ const LeadOperationsEditor = ({ activeVersion, leadId, leadCode, pvpTotal = 0, s
     initialized.current = true;
   }, [plannerDays, costingDays, operations, plannerLoading, opsLoading, costingLookup]);
 
+  // Depois do carregamento inicial: junta linhas novas vindas da base de dados (ex.: despesa do guia)
+  // e atualiza o Real das linhas que a equipa não editou.
+  useEffect(() => {
+    if (!initialized.current) return;
+    setRows(prev => {
+      const byKey = new Map(operations.map(op => [op.item_key, op]));
+      let changed = false;
+      const next = prev.map(r => {
+        const op = byKey.get(r.itemKey);
+        if (!op || realEdited.current.has(r.itemKey)) return r;
+        const real = op.real_cost != null ? Number(op.real_cost) : null;
+        if (real === r.realCost) return r;
+        changed = true;
+        return { ...r, realCost: real, opId: op.id };
+      });
+      const known = new Set(prev.map(r => r.itemKey));
+      operations.forEach(op => {
+        if (known.has(op.item_key) || removedKeys.current.has(op.item_key)) return;
+        changed = true;
+        next.push({
+          itemKey: op.item_key, dayNumber: op.day_number, source: op.source === 'manual' ? 'manual' : 'planner',
+          activityTitle: op.activity_title || '—', supplier: op.supplier || '', pax: op.pax ?? 0, netValue: Number(op.net_value ?? 0),
+          realCost: op.real_cost != null ? Number(op.real_cost) : null, scheduleTime: op.schedule_time || '',
+          scheduleEndTime: (op as any).schedule_end_time?.slice(0, 5) || '',
+          bookingStatus: normalizeBookingStatus(op.booking_status), paymentStatus: normalizePaymentStatus(op.payment_status),
+          invoiceStatus: normalizeInvoiceStatus(op.invoice_status), invoiceUrl: op.invoice_file_url, invoiceName: op.invoice_file_name, opId: op.id,
+        });
+      });
+      return changed ? next : prev;
+    });
+  }, [operations, setRows]);
+
   const updateRow = useCallback((itemKey: string, patch: Partial<OpsRow>) => {
+    if ('realCost' in patch) realEdited.current.add(itemKey);
     setRows(prev => prev.map(r => (r.itemKey === itemKey ? { ...r, ...patch } : r)));
     setDirty(true);
   }, [setRows]);
@@ -275,6 +312,7 @@ const LeadOperationsEditor = ({ activeVersion, leadId, leadCode, pvpTotal = 0, s
   }, [setRows]);
 
   const removeRow = useCallback((itemKey: string) => {
+    removedKeys.current.add(itemKey);
     setRows(prev => prev.filter(r => r.itemKey !== itemKey));
     setDirty(true);
   }, [setRows]);
@@ -284,9 +322,13 @@ const LeadOperationsEditor = ({ activeVersion, leadId, leadCode, pvpTotal = 0, s
       // Linhas gravadas que já não existem na tabela → eliminar.
       // Calculado no momento da gravação, para que desfazer (Ctrl+Z) uma
       // remoção restaure a linha sem risco de a apagar.
-      const deletedKeys = operations
-        .map(op => op.item_key)
-        .filter(key => !rows.some(r => r.itemKey === key));
+      // Só se apagam linhas que a equipa removeu à mão; o Real não editado segue o valor atual da base de dados.
+      const { data: freshOps, error: freshError } = await supabase
+        .from('lead_operations' as any).select('item_key, real_cost').eq('lead_id', leadId);
+      if (freshError) throw freshError;
+      const fresh = new Map(((freshOps || []) as any[]).map(o => [o.item_key as string, o.real_cost]));
+      const deletedKeys = [...fresh.keys()]
+        .filter(key => removedKeys.current.has(key) && !rows.some(r => r.itemKey === key));
       await saveOps.mutateAsync({
         leadId,
         deletedKeys,
@@ -304,12 +346,16 @@ const LeadOperationsEditor = ({ activeVersion, leadId, leadCode, pvpTotal = 0, s
           supplier: r.supplier || null,
           pax: r.pax || 0,
           net_value: r.netValue || 0,
-          real_cost: r.realCost,
+          real_cost: !realEdited.current.has(r.itemKey) && fresh.has(r.itemKey)
+            ? (fresh.get(r.itemKey) != null ? Number(fresh.get(r.itemKey)) : null)
+            : r.realCost,
           sort_order: idx,
           source: r.source,
         })),
       });
       setDirty(false);
+      realEdited.current.clear();
+      removedKeys.current.clear();
       triggerCalendarSync(leadId, 'update');
       toast({ title: 'Operações gravadas' });
     } catch (err: any) {
