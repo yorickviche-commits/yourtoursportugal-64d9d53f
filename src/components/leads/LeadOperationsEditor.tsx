@@ -28,6 +28,7 @@ import SupplierSearchDropdown from '@/components/trip/SupplierSearchDropdown';
 import LeadOpsAnalyticsPanel from '@/components/leads/LeadOpsAnalyticsPanel';
 import GuidePlanningDialog from '@/components/leads/GuidePlanningDialog';
 import LeadDayOpsBlock from '@/components/leads/LeadDayOpsBlock';
+import GuideServiceBlock from '@/components/leads/GuideServiceBlock';
 
 
 import {
@@ -502,6 +503,7 @@ const LeadOperationsEditor = ({ activeVersion, leadId, leadCode, pvpTotal = 0, s
                 <CollapsibleContent>
                   <div className="px-4 pb-4 overflow-x-auto">
                     <LeadDayOpsBlock leadId={leadId} dayNumber={day} />
+                    <GuideServiceBlock leadId={leadId} dayNumber={day} activeVersion={activeVersion} startDate={startDate} />
                     {/* Header row */}
                     <div className={cn(GRID, 'min-w-[1150px] text-[10px] font-medium text-white uppercase bg-[hsl(var(--info))]/80 px-2 py-2 rounded-t')}>
                       <div>Hora</div>

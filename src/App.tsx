@@ -57,6 +57,8 @@ import JarvisPage from "./pages/JarvisPage";
 import WorkbenchPage from "./pages/WorkbenchPage";
 import AiApprovalsPage from "./pages/AiApprovalsPage";
 import ProfilePage from "./pages/ProfilePage";
+import GuidePortalPage from "./pages/GuidePortalPage";
+import GuidesAdminPage from "./pages/GuidesAdminPage";
 import ProductsPage from "./pages/ProductsPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
 import MapasPage from "./pages/MapasPage";
@@ -95,6 +97,8 @@ const App = () => (
             <Route path="/preview/:id" element={<ItineraryPreviewPage />} />
             <Route path="/proposal/:token" element={<PublicProposalPage />} />
 
+            <Route path="/guia" element={<GuidePortalPage />} />
+            <Route path="/guias" element={<ProtectedRoute><GuidesAdminPage /></ProtectedRoute>} />
             <Route path="/setup-account" element={<ProtectedRoute><SetupAccountPage /></ProtectedRoute>} />
             <Route path="/welcome" element={<Navigate to="/setup-account" replace />} />
 

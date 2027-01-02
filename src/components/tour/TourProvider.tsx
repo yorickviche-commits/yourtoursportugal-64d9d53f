@@ -74,7 +74,7 @@ const YTTooltip = ({
 };
 
 export const TourProvider = ({ children }: { children: ReactNode }) => {
-  const { user } = useAuth();
+  const { user, rolesLoaded, isRoleless } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [run, setRun] = useState(false);
@@ -87,7 +87,8 @@ export const TourProvider = ({ children }: { children: ReactNode }) => {
 
   // Auto-launch on first login
   useEffect(() => {
-    if (!user) return;
+    // O tour é do TCC: nunca arranca para contas sem papel (Portal do Guia).
+    if (!user || !rolesLoaded || isRoleless) return;
     const done = typeof window !== 'undefined' && localStorage.getItem(STORAGE_KEY);
     if (done === TOUR_VERSION) return;
     const t = setTimeout(() => {
@@ -95,7 +96,7 @@ export const TourProvider = ({ children }: { children: ReactNode }) => {
       setRun(true);
     }, 800);
     return () => clearTimeout(t);
-  }, [user]);
+  }, [user, rolesLoaded, isRoleless]);
 
   const handleCallback = useCallback((data: CallBackProps) => {
     const { status, type, index, action } = data;

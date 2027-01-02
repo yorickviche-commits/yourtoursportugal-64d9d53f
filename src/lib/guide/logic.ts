@@ -111,11 +111,17 @@ export function nextStep(s: GuideService, today: string): NextStep {
   return null;
 }
 
+/** Viatura da empresa levantada e ainda por entregar. */
+const vehicleOut = (s: GuideService) =>
+  s.vehicle_kind === 'company' && s.vehicle_logs.some(v => v.kind === 'pickup') && !s.vehicle_logs.some(v => v.kind === 'return');
+
+const isUpcoming = (s: GuideService, today: string) => (!s.arrived_at && (s.date ?? '') >= today) || vehicleOut(s);
+
 export const upcomingServices = (services: GuideService[], today: string) =>
-  services.filter(s => !s.arrived_at && (s.date ?? '') >= today).sort((a, b) => `${a.date}${a.pickup_time ?? ''}`.localeCompare(`${b.date}${b.pickup_time ?? ''}`));
+  services.filter(s => isUpcoming(s, today)).sort((a, b) => `${a.date}${a.pickup_time ?? ''}`.localeCompare(`${b.date}${b.pickup_time ?? ''}`));
 
 export const pastServices = (services: GuideService[], today: string) =>
-  services.filter(s => !!s.arrived_at || (s.date ?? '') < today).sort((a, b) => `${b.date}`.localeCompare(`${a.date}`));
+  services.filter(s => !isUpcoming(s, today)).sort((a, b) => `${b.date}`.localeCompare(`${a.date}`));
 
 export function matchesSearch(s: GuideService, q: string): boolean {
   const norm = (v: string) => v.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();

@@ -13,6 +13,7 @@ export type PageKey =
   | 'crm'
   | 'comercial_matriz'
   | 'comercial_suppliers'
+  | 'guides'
   | 'partners'
   | 'catalog'
   | 'products'
@@ -51,6 +52,7 @@ export const PAGES: PageDef[] = [
   { key: 'crm',                 label: 'CRM / Comunicação',    path: '/crm',                  group: 'Dep. Reservas' },
   { key: 'comercial_matriz',    label: 'Matriz FSE',           path: '/comercial/matriz',     group: 'Comercial' },
   { key: 'comercial_suppliers', label: 'Fornecedores',         path: '/comercial/suppliers',  group: 'Comercial' },
+  { key: 'guides',              label: 'Guias externos',       path: '/guias',                group: 'Comercial' },
   { key: 'catalog',              label: 'Catálogo Magpie',      path: '/catalog',              group: 'Comercial' },
   { key: 'products',             label: 'Catálogo de Produtos', path: '/products',             group: 'Comercial' },
   { key: 'mapas',               label: 'Mapas',                path: '/mapas',                group: 'Comercial' },
