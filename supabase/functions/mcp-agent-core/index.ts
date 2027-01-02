@@ -967,7 +967,7 @@ var get_travel_plan_default = defineTool13({
 });
 
 // src/lib/mcp/tools/export-travel-plan-pdf.ts
-import { defineTool as defineTool14, ToolError as ToolError17 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { defineTool as defineTool14, ToolError as ToolError18 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z12 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/pdf.ts
@@ -1211,6 +1211,9 @@ function normalizeClosingLang(language) {
 function cancellationDeadlineDays(dayCount) {
   return dayCount > 1 ? 30 : 7;
 }
+function proposalTourDayCount(days2, fallback = 1) {
+  return days2.filter((day) => day.day_number !== 0).length || fallback;
+}
 function getClosingDefaults(language, dayCount = 1) {
   const defaults = SETS[normalizeClosingLang(language)];
   const deadline = cancellationDeadlineDays(dayCount);
@@ -1415,6 +1418,194 @@ var eur = (n) => {
   return `${nf2.format(isFinite(v) ? v : 0)}\u20AC`;
 };
 
+// src/lib/pvpOverride.ts
+var effectiveTotalPvp = (override, computed) => override != null && Number.isFinite(Number(override)) ? Number(override) : computed;
+
+// src/lib/mcp/costing.ts
+import { ToolError as ToolError17 } from "npm:@lovable.dev/mcp-js@0.26.1";
+
+// src/lib/businessConfig.ts
+var BUSINESS_CONFIG = {
+  CEO_APPROVAL_THRESHOLD_EUR: 8e3,
+  MIN_MARGIN_PERCENT: 20,
+  DEFAULT_MARGIN_PERCENT: 30,
+  LUXURY_MARGIN_PERCENT: 35
+};
+
+// src/lib/featureSwitches.ts
+var SWITCHES = { aiApprovals: "ai_approvals_enabled", ceoApproval: "ceo_approval_enabled" };
+var AI_APPROVALS_OFF_MESSAGE = "Aprova\xE7\xF5es AI desativadas. Nada foi enviado nem criado. Prepara o email como rascunho no Gmail; o link de pagamento cria-se na lead, separador Custos.";
+var switchValueOn = (value) => value === true || value === "true";
+async function loadSwitch(db, key) {
+  try {
+    const { data, error } = await db.from("system_settings").select("value").eq("category", "operations").eq("key", key).maybeSingle();
+    return !error && switchValueOn(data?.value);
+  } catch {
+    return false;
+  }
+}
+
+// src/lib/marginReference.ts
+var DEFAULT_MARGIN_TARGETS = { accommodation_markup: 15, itinerary_markup: 30 };
+var MARGIN_TARGET_KEYS = { accommodation_markup: "accommodation_markup_target", itinerary_markup: "itinerary_markup_target" };
+function targetValue(value, fallback) {
+  const parsed = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+function marginTargetsFrom(rows) {
+  const get = (k) => rows?.find((r) => r.key === k)?.value;
+  return {
+    accommodation_markup: targetValue(get(MARGIN_TARGET_KEYS.accommodation_markup), DEFAULT_MARGIN_TARGETS.accommodation_markup),
+    itinerary_markup: targetValue(get(MARGIN_TARGET_KEYS.itinerary_markup), DEFAULT_MARGIN_TARGETS.itinerary_markup)
+  };
+}
+var dayNo = (d) => d.day ?? d.day_number ?? 1;
+var isAccommodationBlock = (d) => dayNo(d) === 0;
+var lineTarget = (d, t) => isAccommodationBlock(d) ? t.accommodation_markup : t.itinerary_markup;
+var r2 = (n) => Math.round(n * 100) / 100;
+function marginAnalysis(days2, targets = DEFAULT_MARGIN_TARGETS, optional = false) {
+  const acc = { net: 0, pvp: 0 }, itin = { net: 0, pvp: 0 };
+  for (const day of days2) for (const item of day.items) {
+    if (item.status === "eliminar" || item.status === "opcionais" !== optional) continue;
+    const b = isAccommodationBlock(day) ? acc : itin;
+    b.net += item.netTotal;
+    b.pvp += item.pvpTotal;
+  }
+  const markup = (b) => b.net > 0 ? r2((b.pvp - b.net) / b.net * 100) : null;
+  const net = acc.net + itin.net, pvp = acc.pvp + itin.pvp;
+  const expected = acc.net * targets.accommodation_markup / 100 + itin.net * targets.itinerary_markup / 100;
+  return {
+    accommodation_net: r2(acc.net),
+    accommodation_pvp: r2(acc.pvp),
+    accommodation_markup_percent: markup(acc),
+    itinerary_net: r2(itin.net),
+    itinerary_pvp: r2(itin.pvp),
+    itinerary_markup_percent: markup(itin),
+    net_eur: r2(net),
+    pvp_eur: r2(pvp),
+    expected_profit_eur: r2(expected),
+    profit_eur: r2(pvp - net),
+    profit_vs_expected_eur: r2(pvp - net - expected),
+    combined_margin_percent: pvp > 0 ? r2((pvp - net) / pvp * 100) : 0,
+    targets: { ...targets }
+  };
+}
+function lineBelowTarget(day, item, t) {
+  if (item.status === "eliminar" || item.netTotal <= 0) return false;
+  return item.marginPercent < lineTarget(day, t) - 5e-3;
+}
+function marginWarnings(days2, t = DEFAULT_MARGIN_TARGETS) {
+  const out = [];
+  for (const day of days2) for (const item of day.items) if (lineBelowTarget(day, item, t)) {
+    const cat = isAccommodationBlock(day) ? "Alojamento" : `Dia ${dayNo(day)}`;
+    out.push(`${cat} \xB7 "${item.description || "linha"}": markup ${item.marginPercent}% abaixo do alvo de ${lineTarget(day, t)}%.`);
+  }
+  const p = profitWarning(marginAnalysis(days2, t));
+  if (p) out.push(p);
+  return out;
+}
+function profitWarning(a) {
+  if (a.net_eur <= 0 || a.profit_vs_expected_eur >= -5e-3) return null;
+  return `Lucro ${a.profit_eur.toFixed(2)} \u20AC abaixo do esperado ${a.expected_profit_eur.toFixed(2)} \u20AC (${a.profit_vs_expected_eur.toFixed(2)} \u20AC).`;
+}
+
+// src/lib/mcp/costing.ts
+var ACCOMMODATION_DAY = 0;
+function calcLine(line) {
+  let netTotal;
+  if (line.pricingType === "per_night") {
+    netTotal = line.priceAdults * (line.numAdults || 0);
+  } else if (line.pricingType === "per_person") {
+    netTotal = line.priceAdults * line.numAdults + line.priceChildren * line.numChildren;
+  } else {
+    netTotal = line.priceAdults;
+  }
+  const pvpTotal = netTotal * (1 + line.marginPercent / 100);
+  return { ...line, netTotal, pvpTotal, profit: pvpTotal - netTotal };
+}
+function blankLine(partial) {
+  return calcLine({
+    id: partial.id || `ci-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    description: partial.description || "",
+    supplier: partial.supplier || "",
+    pricingType: partial.pricingType || "total",
+    numAdults: partial.numAdults ?? 0,
+    priceAdults: partial.priceAdults ?? 0,
+    numChildren: partial.numChildren ?? 0,
+    priceChildren: partial.priceChildren ?? 0,
+    netTotal: 0,
+    marginPercent: partial.marginPercent ?? BUSINESS_CONFIG.DEFAULT_MARGIN_PERCENT,
+    pvpTotal: 0,
+    profit: 0,
+    status: partial.status || "neutro",
+    notes: partial.notes || [],
+    costLayer: partial.costLayer,
+    isProtocol: partial.isProtocol,
+    isFixedRate: partial.isFixedRate
+  });
+}
+async function loadCosting(supabase, lead6, version) {
+  const { data, error } = await supabase.from("lead_costing_data").select("day_number, title, items").eq("lead_id", lead6.id).eq("version", version).order("day_number", { ascending: true });
+  if (error) throw new ToolError17(error.message);
+  return (data ?? []).map((row) => ({
+    day_number: Number(row.day_number),
+    title: String(row.title ?? ""),
+    items: (Array.isArray(row.items) ? row.items : []).map((i) => calcLine(i))
+  }));
+}
+async function saveCostingDay(supabase, lead6, version, day) {
+  const { data: existing } = await supabase.from("lead_costing_data").select("id").eq("lead_id", lead6.id).eq("version", version).eq("day_number", day.day_number).maybeSingle();
+  const payload = {
+    lead_id: lead6.id,
+    version,
+    day_number: day.day_number,
+    title: day.title || (day.day_number === ACCOMMODATION_DAY ? "Alojamento" : `Dia ${day.day_number}`),
+    items: day.items
+  };
+  const { error } = existing ? await supabase.from("lead_costing_data").update(payload).eq("id", existing.id) : await supabase.from("lead_costing_data").insert(payload);
+  if (error) throw new ToolError17(error.message);
+}
+var loadCeoApprovalEnabled = (supabase) => loadSwitch(supabase, SWITCHES.ceoApproval);
+function costingTotals(days2, targets = DEFAULT_MARGIN_TARGETS, ceoApprovalEnabled = false) {
+  const a = marginAnalysis(days2, targets);
+  const o = marginAnalysis(days2, targets, true);
+  return {
+    net_eur: a.net_eur,
+    pvp_eur: a.pvp_eur,
+    profit_eur: a.profit_eur,
+    margin_percent: a.combined_margin_percent,
+    combined_margin_percent: a.combined_margin_percent,
+    accommodation_net: a.accommodation_net,
+    accommodation_pvp: a.accommodation_pvp,
+    itinerary_net: a.itinerary_net,
+    itinerary_pvp: a.itinerary_pvp,
+    expected_profit_eur: a.expected_profit_eur,
+    profit_vs_expected_eur: a.profit_vs_expected_eur,
+    targets: a.targets,
+    optionals_pvp_eur: o.pvp_eur,
+    optionals: { accommodation_net: o.accommodation_net, accommodation_pvp: o.accommodation_pvp, itinerary_net: o.itinerary_net, itinerary_pvp: o.itinerary_pvp, expected_profit_eur: o.expected_profit_eur, profit_eur: o.profit_eur, profit_vs_expected_eur: o.profit_vs_expected_eur },
+    requires_ceo_approval: ceoApprovalEnabled && a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
+    ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR
+  };
+}
+async function loadPvpOverride(supabase, lead6, version) {
+  const { data } = await supabase.from("lead_versions").select("pvp_override").eq("lead_id", lead6.id).eq("version", version).maybeSingle();
+  const raw = data ? data.pvp_override : version === Number(lead6.active_version ?? 0) ? lead6.pvp_override : null;
+  return raw == null ? null : Number(raw);
+}
+async function loadMarginTargets(supabase) {
+  const { data } = await supabase.from("system_settings").select("key, value").eq("category", "operations").in("key", Object.values(MARGIN_TARGET_KEYS));
+  return marginTargetsFrom(data);
+}
+function costingWarnings(days2, targets) {
+  return marginWarnings(days2.map((d) => ({ ...d, items: d.items.filter((i) => i.status !== "opcionais") })), targets);
+}
+async function paymentsSummary(supabase, lead6) {
+  const { data } = await supabase.from("lead_payments").select("amount").eq("lead_id", lead6.id);
+  const deposited = (data ?? []).reduce((s, p) => s + Number(p.amount || 0), 0);
+  return Math.round(deposited * 100) / 100;
+}
+
 // src/lib/mcp/pdf.ts
 var YT_BLUE = [10, 37, 64];
 var TERMS_URL = "https://drive.google.com/file/d/12AkvW2Ob0LtcooaciWY4e-nEx7hlOnQC/view?usp=sharing";
@@ -1429,6 +1620,33 @@ var accommodationLabel = (d) => {
   if (typeof a === "string") return a;
   return a.hotel_name || a.label || null;
 };
+var pdfClosingText = (field, closing, language, days2) => resolveClosingText(field, closing?.[field], language, proposalTourDayCount(Array.isArray(days2) ? days2 : []));
+function accommodationFromCosting(days2) {
+  const block = days2.find((d) => d.day_number === ACCOMMODATION_DAY);
+  return (block?.items || []).filter((i) => i.status !== "eliminar" && (i.description || "").trim()).map((i) => ({
+    name: i.description.trim(),
+    nights: i.pricingType === "per_night" ? Number(i.numAdults) || 0 : 0,
+    value: Number(i.pvpTotal) || 0
+  }));
+}
+async function withCostingFallback(supabase, lead6, version, proposal) {
+  const closing = proposal?.closing_terms || {};
+  const needsHotels = !Array.isArray(closing.accommodation);
+  const needsTotal = proposal?.total_value_eur == null;
+  if (!needsHotels && !needsTotal) return proposal;
+  try {
+    const days2 = await loadCosting(supabase, lead6, version);
+    const next = { ...proposal };
+    if (needsHotels) next.closing_terms = { ...closing, accommodation: accommodationFromCosting(days2) };
+    if (needsTotal) {
+      const total = effectiveTotalPvp(await loadPvpOverride(supabase, lead6, version), costingTotals(days2).pvp_eur);
+      if (total > 0) next.total_value_eur = Math.round(total * 100) / 100;
+    }
+    return next;
+  } catch {
+    return proposal;
+  }
+}
 function toBase64(bytes) {
   let binary = "";
   const chunk = 32768;
@@ -1674,7 +1892,7 @@ async function buildTravelPlanPdf(p, opts = {}) {
   }
   if (showTerms) {
     for (const field of ["payment", "cancellation", "importantNotes", "closingMessage"]) {
-      const value = resolveClosingText(field, closing?.[field], p.language);
+      const value = pdfClosingText(field, closing, p.language, days2);
       if (!value) continue;
       const heading = {
         payment: t.paymentConditions,
@@ -1709,8 +1927,9 @@ async function buildTravelPlanPdf(p, opts = {}) {
 async function renderTravelPlanPdf(supabase, lead6, version, _plan, _meta) {
   const { data: proposal } = await supabase.from("proposals").select("*").eq("lead_id", lead6.id).eq("version", version).order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!proposal) throw new Error(`No proposal found for version ${version}`);
-  const built = await buildTravelPlanPdf({ ...proposal, client_name: proposal.client_name || lead6.client_name });
-  return { ...built, proposal };
+  const filled = await withCostingFallback(supabase, lead6, version, proposal);
+  const built = await buildTravelPlanPdf({ ...filled, client_name: filled.client_name || lead6.client_name });
+  return { ...built, proposal: filled };
 }
 var safeName = (s) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim();
 async function storeTravelPlanPdf(supabase, lead6, pdf) {
@@ -1741,14 +1960,14 @@ var export_travel_plan_pdf_default = defineTool14({
   },
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   handler: async ({ lead_id, lead_code, language, version, hide_optionals }, ctx) => {
-    if (!ctx.isAuthenticated()) throw new ToolError17("Not authenticated");
+    if (!ctx.isAuthenticated()) throw new ToolError18("Not authenticated");
     const supabase = supabaseForUser(ctx);
     const lead6 = await resolveLead(supabase, { lead_id, lead_code });
     const ver = version ?? liveVersion(lead6);
     const { data: proposal, error } = await supabase.from("proposals").select("*").eq("lead_id", lead6.id).eq("version", ver).order("created_at", { ascending: false }).limit(1).maybeSingle();
-    if (error) throw new ToolError17(error.message);
-    if (!proposal) throw new ToolError17(`No proposal found for ${leadLabel(lead6)} version ${ver}`);
-    const p = proposal;
+    if (error) throw new ToolError18(error.message);
+    if (!proposal) throw new ToolError18(`No proposal found for ${leadLabel(lead6)} version ${ver}`);
+    const p = await withCostingFallback(supabase, lead6, ver, proposal);
     let built;
     try {
       built = await buildTravelPlanPdf(
@@ -1757,16 +1976,16 @@ var export_travel_plan_pdf_default = defineTool14({
       );
     } catch (error2) {
       const message = error2 instanceof Error ? error2.message : String(error2);
-      throw new ToolError17(`PDF build failed: ${message}`);
+      throw new ToolError18(`PDF build failed: ${message}`);
     }
     const code = leadLabel(lead6);
     const title = String(p.title || "Travel Plan").replace(/\*\*/g, "");
     const fileName = `${safe(code)} - ${safe(String(lead6.client_name || ""))} - ${safe(title)}.pdf`;
     const path = `${safe(code)}/${fileName}`;
     const { error: upErr } = await supabase.storage.from(BUCKET).upload(path, built.bytes, { contentType: "application/pdf", upsert: true });
-    if (upErr) throw new ToolError17(`Upload failed: ${upErr.message}`);
+    if (upErr) throw new ToolError18(`Upload failed: ${upErr.message}`);
     const { data: signed, error: signErr } = await supabase.storage.from(BUCKET).createSignedUrl(path, SEVEN_DAYS);
-    if (signErr) throw new ToolError17(`Could not sign the file: ${signErr.message}`);
+    if (signErr) throw new ToolError18(`Could not sign the file: ${signErr.message}`);
     const payload = {
       lead: code,
       lead_id: lead6.id,
@@ -1788,29 +2007,14 @@ var export_travel_plan_pdf_default = defineTool14({
 });
 
 // src/lib/mcp/tools/list-pending-approvals.ts
-import { defineTool as defineTool15, ToolError as ToolError19 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { defineTool as defineTool15, ToolError as ToolError20 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z13 } from "npm:zod@^3.25.76";
 
 // src/lib/mcp/queue.ts
-import { ToolError as ToolError18 } from "npm:@lovable.dev/mcp-js@0.26.1";
-
-// src/lib/featureSwitches.ts
-var SWITCHES = { aiApprovals: "ai_approvals_enabled", ceoApproval: "ceo_approval_enabled" };
-var AI_APPROVALS_OFF_MESSAGE = "Aprova\xE7\xF5es AI desativadas. Nada foi enviado nem criado. Prepara o email como rascunho no Gmail; o link de pagamento cria-se na lead, separador Custos.";
-var switchValueOn = (value) => value === true || value === "true";
-async function loadSwitch(db, key) {
-  try {
-    const { data, error } = await db.from("system_settings").select("value").eq("category", "operations").eq("key", key).maybeSingle();
-    return !error && switchValueOn(data?.value);
-  } catch {
-    return false;
-  }
-}
-
-// src/lib/mcp/queue.ts
+import { ToolError as ToolError19 } from "npm:@lovable.dev/mcp-js@0.26.1";
 var aiApprovalsEnabled = (supabase) => loadSwitch(supabase, SWITCHES.aiApprovals);
 async function assertAiApprovalsEnabled(supabase) {
-  if (!await aiApprovalsEnabled(supabase)) throw new ToolError18(AI_APPROVALS_OFF_MESSAGE);
+  if (!await aiApprovalsEnabled(supabase)) throw new ToolError19(AI_APPROVALS_OFF_MESSAGE);
 }
 async function enqueueAction(supabase, ctx, lead6, args) {
   await assertAiApprovalsEnabled(supabase);
@@ -1836,7 +2040,7 @@ async function enqueueAction(supabase, ctx, lead6, args) {
   if (error) {
     const again = await find();
     if (again) return { item: again, created: false };
-    throw new ToolError18(error.message);
+    throw new ToolError19(error.message);
   }
   return { item: data, created: true };
 }
@@ -1868,7 +2072,7 @@ var list_pending_approvals_default = defineTool15({
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ status, type, lead_id, lead_code, limit }, ctx) => {
-    if (!ctx.isAuthenticated()) throw new ToolError19("Not authenticated");
+    if (!ctx.isAuthenticated()) throw new ToolError20("Not authenticated");
     const supabase = supabaseForUser(ctx);
     if (!await aiApprovalsEnabled(supabase)) {
       const off = { status: status ?? "pending", count: 0, items: [], note: "desativado" };
@@ -1881,7 +2085,7 @@ var list_pending_approvals_default = defineTool15({
       query = query.eq("lead_id", lead6.id);
     }
     const { data, error } = await query;
-    if (error) throw new ToolError19(error.message);
+    if (error) throw new ToolError20(error.message);
     const items = (data ?? []).map((row) => ({
       ...queueSummary(row),
       payload_preview: {
@@ -1897,7 +2101,7 @@ var list_pending_approvals_default = defineTool15({
 });
 
 // src/lib/mcp/tools/get-approval-status.ts
-import { defineTool as defineTool16, ToolError as ToolError20 } from "npm:@lovable.dev/mcp-js@0.26.1";
+import { defineTool as defineTool16, ToolError as ToolError21 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z14 } from "npm:zod@^3.25.76";
 var get_approval_status_default = defineTool16({
   name: "get_approval_status",
@@ -1908,11 +2112,11 @@ var get_approval_status_default = defineTool16({
   },
   annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
   handler: async ({ approval_id }, ctx) => {
-    if (!ctx.isAuthenticated()) throw new ToolError20("Not authenticated");
+    if (!ctx.isAuthenticated()) throw new ToolError21("Not authenticated");
     const supabase = supabaseForUser(ctx);
     const { data, error } = await supabase.from("ai_action_queue").select("*").eq("id", approval_id).maybeSingle();
-    if (error) throw new ToolError20(error.message);
-    if (!data) throw new ToolError20(`Approval item ${approval_id} not found or not accessible`);
+    if (error) throw new ToolError21(error.message);
+    if (!data) throw new ToolError21(`Approval item ${approval_id} not found or not accessible`);
     const row = data;
     const payload = { ...queueSummary(row), result: row.result ?? null, payload: row.payload };
     return { content: [{ type: "text", text: JSON.stringify(payload, null, 2) }], structuredContent: payload };
@@ -1922,183 +2126,6 @@ var get_approval_status_default = defineTool16({
 // src/lib/mcp/tools/get-costing.ts
 import { defineTool as defineTool17, ToolError as ToolError22 } from "npm:@lovable.dev/mcp-js@0.26.1";
 import { z as z15 } from "npm:zod@^3.25.76";
-
-// src/lib/mcp/costing.ts
-import { ToolError as ToolError21 } from "npm:@lovable.dev/mcp-js@0.26.1";
-
-// src/lib/businessConfig.ts
-var BUSINESS_CONFIG = {
-  CEO_APPROVAL_THRESHOLD_EUR: 8e3,
-  MIN_MARGIN_PERCENT: 20,
-  DEFAULT_MARGIN_PERCENT: 30,
-  LUXURY_MARGIN_PERCENT: 35
-};
-
-// src/lib/marginReference.ts
-var DEFAULT_MARGIN_TARGETS = { accommodation_markup: 15, itinerary_markup: 30 };
-var MARGIN_TARGET_KEYS = { accommodation_markup: "accommodation_markup_target", itinerary_markup: "itinerary_markup_target" };
-function targetValue(value, fallback) {
-  const parsed = typeof value === "number" || typeof value === "string" ? Number(value) : NaN;
-  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
-}
-function marginTargetsFrom(rows) {
-  const get = (k) => rows?.find((r) => r.key === k)?.value;
-  return {
-    accommodation_markup: targetValue(get(MARGIN_TARGET_KEYS.accommodation_markup), DEFAULT_MARGIN_TARGETS.accommodation_markup),
-    itinerary_markup: targetValue(get(MARGIN_TARGET_KEYS.itinerary_markup), DEFAULT_MARGIN_TARGETS.itinerary_markup)
-  };
-}
-var dayNo = (d) => d.day ?? d.day_number ?? 1;
-var isAccommodationBlock = (d) => dayNo(d) === 0;
-var lineTarget = (d, t) => isAccommodationBlock(d) ? t.accommodation_markup : t.itinerary_markup;
-var r2 = (n) => Math.round(n * 100) / 100;
-function marginAnalysis(days2, targets = DEFAULT_MARGIN_TARGETS, optional = false) {
-  const acc = { net: 0, pvp: 0 }, itin = { net: 0, pvp: 0 };
-  for (const day of days2) for (const item of day.items) {
-    if (item.status === "eliminar" || item.status === "opcionais" !== optional) continue;
-    const b = isAccommodationBlock(day) ? acc : itin;
-    b.net += item.netTotal;
-    b.pvp += item.pvpTotal;
-  }
-  const markup = (b) => b.net > 0 ? r2((b.pvp - b.net) / b.net * 100) : null;
-  const net = acc.net + itin.net, pvp = acc.pvp + itin.pvp;
-  const expected = acc.net * targets.accommodation_markup / 100 + itin.net * targets.itinerary_markup / 100;
-  return {
-    accommodation_net: r2(acc.net),
-    accommodation_pvp: r2(acc.pvp),
-    accommodation_markup_percent: markup(acc),
-    itinerary_net: r2(itin.net),
-    itinerary_pvp: r2(itin.pvp),
-    itinerary_markup_percent: markup(itin),
-    net_eur: r2(net),
-    pvp_eur: r2(pvp),
-    expected_profit_eur: r2(expected),
-    profit_eur: r2(pvp - net),
-    profit_vs_expected_eur: r2(pvp - net - expected),
-    combined_margin_percent: pvp > 0 ? r2((pvp - net) / pvp * 100) : 0,
-    targets: { ...targets }
-  };
-}
-function lineBelowTarget(day, item, t) {
-  if (item.status === "eliminar" || item.netTotal <= 0) return false;
-  return item.marginPercent < lineTarget(day, t) - 5e-3;
-}
-function marginWarnings(days2, t = DEFAULT_MARGIN_TARGETS) {
-  const out = [];
-  for (const day of days2) for (const item of day.items) if (lineBelowTarget(day, item, t)) {
-    const cat = isAccommodationBlock(day) ? "Alojamento" : `Dia ${dayNo(day)}`;
-    out.push(`${cat} \xB7 "${item.description || "linha"}": markup ${item.marginPercent}% abaixo do alvo de ${lineTarget(day, t)}%.`);
-  }
-  const p = profitWarning(marginAnalysis(days2, t));
-  if (p) out.push(p);
-  return out;
-}
-function profitWarning(a) {
-  if (a.net_eur <= 0 || a.profit_vs_expected_eur >= -5e-3) return null;
-  return `Lucro ${a.profit_eur.toFixed(2)} \u20AC abaixo do esperado ${a.expected_profit_eur.toFixed(2)} \u20AC (${a.profit_vs_expected_eur.toFixed(2)} \u20AC).`;
-}
-
-// src/lib/mcp/costing.ts
-var ACCOMMODATION_DAY = 0;
-function calcLine(line) {
-  let netTotal;
-  if (line.pricingType === "per_night") {
-    netTotal = line.priceAdults * (line.numAdults || 0);
-  } else if (line.pricingType === "per_person") {
-    netTotal = line.priceAdults * line.numAdults + line.priceChildren * line.numChildren;
-  } else {
-    netTotal = line.priceAdults;
-  }
-  const pvpTotal = netTotal * (1 + line.marginPercent / 100);
-  return { ...line, netTotal, pvpTotal, profit: pvpTotal - netTotal };
-}
-function blankLine(partial) {
-  return calcLine({
-    id: partial.id || `ci-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-    description: partial.description || "",
-    supplier: partial.supplier || "",
-    pricingType: partial.pricingType || "total",
-    numAdults: partial.numAdults ?? 0,
-    priceAdults: partial.priceAdults ?? 0,
-    numChildren: partial.numChildren ?? 0,
-    priceChildren: partial.priceChildren ?? 0,
-    netTotal: 0,
-    marginPercent: partial.marginPercent ?? BUSINESS_CONFIG.DEFAULT_MARGIN_PERCENT,
-    pvpTotal: 0,
-    profit: 0,
-    status: partial.status || "neutro",
-    notes: partial.notes || [],
-    costLayer: partial.costLayer,
-    isProtocol: partial.isProtocol,
-    isFixedRate: partial.isFixedRate
-  });
-}
-async function loadCosting(supabase, lead6, version) {
-  const { data, error } = await supabase.from("lead_costing_data").select("day_number, title, items").eq("lead_id", lead6.id).eq("version", version).order("day_number", { ascending: true });
-  if (error) throw new ToolError21(error.message);
-  return (data ?? []).map((row) => ({
-    day_number: Number(row.day_number),
-    title: String(row.title ?? ""),
-    items: (Array.isArray(row.items) ? row.items : []).map((i) => calcLine(i))
-  }));
-}
-async function saveCostingDay(supabase, lead6, version, day) {
-  const { data: existing } = await supabase.from("lead_costing_data").select("id").eq("lead_id", lead6.id).eq("version", version).eq("day_number", day.day_number).maybeSingle();
-  const payload = {
-    lead_id: lead6.id,
-    version,
-    day_number: day.day_number,
-    title: day.title || (day.day_number === ACCOMMODATION_DAY ? "Alojamento" : `Dia ${day.day_number}`),
-    items: day.items
-  };
-  const { error } = existing ? await supabase.from("lead_costing_data").update(payload).eq("id", existing.id) : await supabase.from("lead_costing_data").insert(payload);
-  if (error) throw new ToolError21(error.message);
-}
-var loadCeoApprovalEnabled = (supabase) => loadSwitch(supabase, SWITCHES.ceoApproval);
-function costingTotals(days2, targets = DEFAULT_MARGIN_TARGETS, ceoApprovalEnabled = false) {
-  const a = marginAnalysis(days2, targets);
-  const o = marginAnalysis(days2, targets, true);
-  return {
-    net_eur: a.net_eur,
-    pvp_eur: a.pvp_eur,
-    profit_eur: a.profit_eur,
-    margin_percent: a.combined_margin_percent,
-    combined_margin_percent: a.combined_margin_percent,
-    accommodation_net: a.accommodation_net,
-    accommodation_pvp: a.accommodation_pvp,
-    itinerary_net: a.itinerary_net,
-    itinerary_pvp: a.itinerary_pvp,
-    expected_profit_eur: a.expected_profit_eur,
-    profit_vs_expected_eur: a.profit_vs_expected_eur,
-    targets: a.targets,
-    optionals_pvp_eur: o.pvp_eur,
-    optionals: { accommodation_net: o.accommodation_net, accommodation_pvp: o.accommodation_pvp, itinerary_net: o.itinerary_net, itinerary_pvp: o.itinerary_pvp, expected_profit_eur: o.expected_profit_eur, profit_eur: o.profit_eur, profit_vs_expected_eur: o.profit_vs_expected_eur },
-    requires_ceo_approval: ceoApprovalEnabled && a.pvp_eur > BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR,
-    ceo_threshold_eur: BUSINESS_CONFIG.CEO_APPROVAL_THRESHOLD_EUR
-  };
-}
-async function loadPvpOverride(supabase, lead6, version) {
-  const { data } = await supabase.from("lead_versions").select("pvp_override").eq("lead_id", lead6.id).eq("version", version).maybeSingle();
-  const raw = data ? data.pvp_override : version === Number(lead6.active_version ?? 0) ? lead6.pvp_override : null;
-  return raw == null ? null : Number(raw);
-}
-async function loadMarginTargets(supabase) {
-  const { data } = await supabase.from("system_settings").select("key, value").eq("category", "operations").in("key", Object.values(MARGIN_TARGET_KEYS));
-  return marginTargetsFrom(data);
-}
-function costingWarnings(days2, targets) {
-  return marginWarnings(days2.map((d) => ({ ...d, items: d.items.filter((i) => i.status !== "opcionais") })), targets);
-}
-async function paymentsSummary(supabase, lead6) {
-  const { data } = await supabase.from("lead_payments").select("amount").eq("lead_id", lead6.id);
-  const deposited = (data ?? []).reduce((s, p) => s + Number(p.amount || 0), 0);
-  return Math.round(deposited * 100) / 100;
-}
-
-// src/lib/pvpOverride.ts
-var effectiveTotalPvp = (override, computed) => override != null && Number.isFinite(Number(override)) ? Number(override) : computed;
-
-// src/lib/mcp/tools/get-costing.ts
 var get_costing_default = defineTool17({
   name: "get_costing",
   title: "Get costing",

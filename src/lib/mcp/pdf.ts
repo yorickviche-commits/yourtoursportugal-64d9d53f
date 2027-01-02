@@ -10,10 +10,12 @@
  */
 import { jsPDF } from "jspdf";
 import { getPdfDict } from "../../lib/proposalPdfI18n";
-import { resolveClosingText } from "../../lib/closingTermsI18n";
+import { resolveClosingText, proposalTourDayCount, type ClosingField } from "../../lib/closingTermsI18n";
 import { getHotelsDict, resolveHotelsText, mergeProposalHotels } from "../../lib/proposalHotelsI18n";
 import { stripBoldMarkers } from "../../lib/richText";
 import { eur } from "../../lib/money";
+import { effectiveTotalPvp } from "../pvpOverride";
+import { ACCOMMODATION_DAY, costingTotals, loadCosting, loadPvpOverride, type CostDay } from "./costing";
 
 const YT_BLUE: [number, number, number] = [10, 37, 64];
 const TERMS_URL = "https://drive.google.com/file/d/12AkvW2Ob0LtcooaciWY4e-nEx7hlOnQC/view?usp=sharing";
@@ -66,6 +68,45 @@ const accommodationLabel = (d: PdfDay): string | null => {
   if (typeof a === "string") return a;
   return a.hotel_name || a.label || null;
 };
+
+/** Closing text with the same day-count rule as the public link and the printed PDF. */
+export const pdfClosingText = (field: ClosingField, closing: Record<string, any> | null | undefined, language: string | null | undefined, days: unknown): string =>
+  resolveClosingText(field, closing?.[field], language, proposalTourDayCount((Array.isArray(days) ? days : []) as { day_number?: number }[]));
+
+/** Client-facing hotel rows from the Costing accommodation block: name, nights and PVP only. */
+export function accommodationFromCosting(days: CostDay[]): { name: string; nights: number; value: number }[] {
+  const block = days.find((d) => d.day_number === ACCOMMODATION_DAY);
+  return (block?.items || [])
+    .filter((i) => i.status !== "eliminar" && (i.description || "").trim())
+    .map((i) => ({
+      name: i.description.trim(),
+      nights: i.pricingType === "per_night" ? Number(i.numAdults) || 0 : 0,
+      value: Number(i.pvpTotal) || 0,
+    }));
+}
+
+/**
+ * Proposals written by the MCP carry no hotel list and may have no total: fill
+ * both from the Costing of the same version. Saved values are never replaced.
+ */
+export async function withCostingFallback(supabase: any, lead: { id: string }, version: number, proposal: any): Promise<any> {
+  const closing: Record<string, any> = proposal?.closing_terms || {};
+  const needsHotels = !Array.isArray(closing.accommodation);
+  const needsTotal = proposal?.total_value_eur == null;
+  if (!needsHotels && !needsTotal) return proposal;
+  try {
+    const days = await loadCosting(supabase, lead as any, version);
+    const next = { ...proposal };
+    if (needsHotels) next.closing_terms = { ...closing, accommodation: accommodationFromCosting(days) };
+    if (needsTotal) {
+      const total = effectiveTotalPvp(await loadPvpOverride(supabase, lead as any, version), costingTotals(days).pvp_eur);
+      if (total > 0) next.total_value_eur = Math.round(total * 100) / 100;
+    }
+    return next;
+  } catch {
+    return proposal;
+  }
+}
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
@@ -338,7 +379,7 @@ export async function buildTravelPlanPdf(
 
   if (showTerms) {
     for (const field of ["payment", "cancellation", "importantNotes", "closingMessage"] as const) {
-      const value = resolveClosingText(field, closing?.[field], p.language);
+      const value = pdfClosingText(field, closing, p.language, days);
       if (!value) continue;
       const heading: Record<string, string> = {
         payment: t.paymentConditions,
@@ -386,8 +427,9 @@ export async function renderTravelPlanPdf(
     .from("proposals").select("*").eq("lead_id", lead.id).eq("version", version)
     .order("created_at", { ascending: false }).limit(1).maybeSingle();
   if (!proposal) throw new Error(`No proposal found for version ${version}`);
-  const built = await buildTravelPlanPdf({ ...proposal, client_name: proposal.client_name || lead.client_name });
-  return { ...built, proposal };
+  const filled = await withCostingFallback(supabase, lead, version, proposal);
+  const built = await buildTravelPlanPdf({ ...filled, client_name: filled.client_name || lead.client_name });
+  return { ...built, proposal: filled };
 }
 
 const safeName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, "").replace(/\s+/g, " ").trim();

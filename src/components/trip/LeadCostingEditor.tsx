@@ -359,7 +359,7 @@ const LeadCostingEditor = ({ costingDays, onChange, onSave, saving, plannerDays,
       const { data, error } = await supabase
         .from('travel_plans').select('days').eq('lead_id', leadId)
         .eq('version', version)
-        .order('created_at', { ascending: false }).limit(1).maybeSingle();
+        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       const tpDays: any[] = Array.isArray((data as any)?.days) ? ((data as any).days as any[]) : [];
       if (tpDays.length === 0) { toast.error('Sem Travel Planner gerado ainda. Gera primeiro o plano.'); return; }

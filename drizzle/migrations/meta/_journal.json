@@ -463,6 +463,13 @@
       "when": 1798893081593,
       "tag": "0065_guide_portal_lote1",
       "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1798896351309,
+      "tag": "0066_create_lead_version_latest_plan",
+      "breakpoints": true
     }
   ]
 }

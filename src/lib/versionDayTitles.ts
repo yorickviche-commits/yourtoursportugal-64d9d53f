@@ -3,7 +3,8 @@ import { supabase } from '@/integrations/supabase/client';
 /** Day titles defined in the Travel Plan of a specific lead version (source of truth). */
 export async function fetchPlanDayTitles(leadId: string, version: number): Promise<Record<number, string>> {
   const { data } = await supabase
-    .from('travel_plans').select('days').eq('lead_id', leadId).eq('version', version).maybeSingle();
+    .from('travel_plans').select('days').eq('lead_id', leadId).eq('version', version)
+    .order('updated_at', { ascending: false }).limit(1).maybeSingle();
   return planDaysToTitles((data as any)?.days);
 }
 

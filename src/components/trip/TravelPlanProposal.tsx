@@ -745,7 +745,7 @@ const TravelPlanProposal = ({
       const { data, error } = await supabase
         .from('travel_plans').select('*').eq('lead_id', leadId)
         .eq('version', version)
-        .order('created_at', { ascending: false }).limit(1).maybeSingle();
+        .order('updated_at', { ascending: false }).limit(1).maybeSingle();
       if (error) throw error;
       return data;
     },

@@ -2,7 +2,7 @@ import { defineTool, ToolError } from "@lovable.dev/mcp-js";
 import { z } from "zod";
 import { supabaseForUser } from "../supabase";
 import { leadLabel, liveVersion, resolveLead } from "../lead";
-import { buildTravelPlanPdf } from "../pdf";
+import { buildTravelPlanPdf, withCostingFallback } from "../pdf";
 
 const BUCKET = "travel-plan-pdfs";
 const SEVEN_DAYS = 60 * 60 * 24 * 7;
@@ -39,7 +39,7 @@ export default defineTool({
     if (error) throw new ToolError(error.message);
     if (!proposal) throw new ToolError(`No proposal found for ${leadLabel(lead)} version ${ver}`);
 
-    const p = proposal as any;
+    const p = await withCostingFallback(supabase, lead, ver, proposal);
     let built: Awaited<ReturnType<typeof buildTravelPlanPdf>>;
     try {
       built = await buildTravelPlanPdf(

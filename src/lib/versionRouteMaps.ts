@@ -18,7 +18,8 @@ export const routeForDay = (i: number, ctx: RouteCtx): string => {
  */
 export const syncVersionRoutes = async (leadId: string, version: number, prev: RouteCtx, next: RouteCtx) => {
   const [{ data: plan }, { data: prop }] = await Promise.all([
-    supabase.from('travel_plans').select('id, days').eq('lead_id', leadId).eq('version', version).maybeSingle(),
+    supabase.from('travel_plans').select('id, days').eq('lead_id', leadId).eq('version', version)
+      .order('updated_at', { ascending: false }).limit(1).maybeSingle(),
     supabase.from('proposals').select('id, days').eq('lead_id', leadId).eq('version', version).maybeSingle(),
   ]);
   const apply = (days: any[], key: 'mapUrl' | 'map_url') => days.map((d, i) => {
