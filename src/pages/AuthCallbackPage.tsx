@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertCircle, Loader2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
-import { consumeAuthRedirect } from '@/lib/authRedirect';
+import { consumeAuthRedirect, GUIDE_LOGIN_KEY } from '@/lib/authRedirect';
 import BrandLogo from '@/components/BrandLogo';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
@@ -16,6 +16,19 @@ const AuthCallbackPage = () => {
   useEffect(() => {
     let active = true;
     let completed = false;
+    // Entrada pelo Portal do Guia: qualquer falha volta ao portal com a mensagem de conta não reconhecida.
+    const fromGuide = sessionStorage.getItem(GUIDE_LOGIN_KEY) === '1';
+    const failGuide = () => {
+      completed = true;
+      sessionStorage.removeItem(GUIDE_LOGIN_KEY);
+      void supabase.auth.signOut();
+      navigate('/guia?denied=1', { replace: true });
+    };
+    const returned = new URLSearchParams(window.location.search + '&' + window.location.hash.replace(/^#/, ''));
+    if (fromGuide && (returned.get('error') || returned.get('error_description'))) {
+      failGuide();
+      return;
+    }
 
     const finish = async () => {
       if (completed) return;
@@ -36,6 +49,16 @@ const AuthCallbackPage = () => {
       }
 
       completed = true;
+
+      // Conta sem papel (guia externo): vai sempre para o Portal do Guia, sem /setup-account.
+      const { data: roleRows, error: roleError } = await supabase.from('user_roles').select('role').eq('user_id', userData.user.id).limit(1);
+      if (!active) return;
+      if (!roleError && (roleRows ?? []).length === 0) {
+        sessionStorage.removeItem(GUIDE_LOGIN_KEY);
+        navigate('/guia', { replace: true });
+        return;
+      }
+      sessionStorage.removeItem(GUIDE_LOGIN_KEY);
 
       // Novas contas (perfil sem onboarding concluído) passam pelo setup antes de /leads.
       let onboarded = false;
@@ -65,6 +88,7 @@ const AuthCallbackPage = () => {
 
     void finish();
     const timeout = window.setTimeout(() => {
+      if (active && !completed && fromGuide) { failGuide(); return; }
       if (active && !completed) {
         setError('O Google concluiu o acesso, mas a sessão não chegou à aplicação. Tenta novamente.');
       }

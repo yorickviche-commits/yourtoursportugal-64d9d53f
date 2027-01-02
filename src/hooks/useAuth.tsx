@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 
@@ -24,6 +24,10 @@ interface AuthContextType {
   onboardingCompleted: boolean;
   /** true quando o perfil já foi carregado (ou não há sessão). */
   profileLoaded: boolean;
+  /** true quando os papéis já foram lidos (ou não há sessão). */
+  rolesLoaded: boolean;
+  /** Conta com sessão e sem nenhum papel (guia externo): só o Portal do Guia lhe fica aberto. */
+  isRoleless: boolean;
 
   loading: boolean;
   isAdmin: boolean;
@@ -42,6 +46,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [customRoles, setCustomRoles] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
+  const [rolesLoaded, setRolesLoaded] = useState(false);
+  const [rolesKnown, setRolesKnown] = useState(false);
+  const rolesUserId = useRef<string | null>(null);
   const fetchProfile = async (userId: string) => {
     const { data } = await supabase
       .from('profiles')
@@ -53,11 +60,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   const fetchRoles = async (userId: string) => {
-    const { data } = await supabase
-      .from('user_roles')
-      .select('role')
-      .eq('user_id', userId);
+    if (rolesUserId.current !== userId) { rolesUserId.current = userId; setRolesLoaded(false); }
+    let { data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId);
+    if (error) ({ data, error } = await supabase.from('user_roles').select('role').eq('user_id', userId));
     setRoles((data || []).map((r: any) => r.role as AppRole));
+    // Uma leitura falhada não pode fazer uma conta interna parecer uma conta sem papel.
+    setRolesKnown(!error);
+    setRolesLoaded(true);
 
     const { data: custom } = await supabase
       .from('user_custom_roles' as any)
@@ -88,6 +97,9 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setProfile(null);
         setRoles([]);
         setProfileLoaded(true);
+        rolesUserId.current = null;
+        setRolesKnown(false);
+        setRolesLoaded(true);
       }
     };
 
@@ -139,6 +151,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const hasRole = (role: AppRole) => roles.includes(role);
   const roleCodes = [...roles as string[], ...customRoles];
   const onboardingCompleted = !!profile?.onboarding_completed_at;
+  const isRoleless = !!user && rolesLoaded && rolesKnown && roles.length === 0;
 
   const signOut = async () => {
     await supabase.auth.signOut();
@@ -150,7 +163,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, session, profile, roles, roleCodes, onboardingCompleted, profileLoaded, loading, isAdmin, hasRole, refreshProfile, signOut }}>
+    <AuthContext.Provider value={{ user, session, profile, roles, roleCodes, onboardingCompleted, profileLoaded, rolesLoaded, isRoleless, loading, isAdmin, hasRole, refreshProfile, signOut }}>
       {children}
     </AuthContext.Provider>
   );

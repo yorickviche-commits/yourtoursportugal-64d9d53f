@@ -14,6 +14,7 @@ export default {
   	},
   	extend: {
   		fontFamily: {
+  			jakarta: ['"Plus Jakarta Sans"', 'ui-sans-serif', 'system-ui', 'sans-serif'],
   			sans: [
   				'Inter',
   				'ui-sans-serif',
@@ -49,6 +50,18 @@ export default {
   			]
   		},
   		colors: {
+  			guide: {
+  				DEFAULT: '#184088',
+  				dark: '#102C5D',
+  				soft: '#EAF1FC',
+  				ink: '#0C2340',
+  				muted: '#40566E',
+  				line: '#CFDBE7',
+  				tab: '#2A4A86',
+  				amber: '#FFB020',
+  				warn: '#FFDC97',
+  				note: '#FFF1D6'
+  			},
   			border: 'hsl(var(--border))',
   			input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',

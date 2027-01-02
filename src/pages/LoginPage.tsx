@@ -82,8 +82,7 @@ const LoginPage = () => {
 
           <GoogleSignInButton />
 
-          <div className="flex justify-between text-sm">
-            <Link to="/signup" className="text-primary hover:underline">Criar conta</Link>
+          <div className="flex justify-end text-sm">
             <Link to="/forgot-password" className="text-primary hover:underline">Esqueci a password</Link>
           </div>
         </CardContent>

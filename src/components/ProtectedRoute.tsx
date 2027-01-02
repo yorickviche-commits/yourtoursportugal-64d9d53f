@@ -12,11 +12,11 @@ interface ProtectedRouteProps {
 }
 
 const ProtectedRoute = ({ children, adminOnly = false }: ProtectedRouteProps) => {
-  const { user, loading, isAdmin, profileLoaded, onboardingCompleted } = useAuth();
+  const { user, loading, isAdmin, profileLoaded, onboardingCompleted, rolesLoaded, isRoleless } = useAuth();
   const { canAccess, loading: permLoading } = usePagePermissions();
   const location = useLocation();
 
-  if (loading || (user && !profileLoaded)) {
+  if (loading || (user && (!profileLoaded || !rolesLoaded))) {
     return (
       <div className="flex h-screen flex-col items-center justify-center gap-4 bg-background">
         <BrandLogo imageClassName="h-14 w-14" />
@@ -26,6 +26,9 @@ const ProtectedRoute = ({ children, adminOnly = false }: ProtectedRouteProps) =>
   }
 
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
+
+  // Conta sem papel (guia externo): o TCC fica fechado; só existe o Portal do Guia.
+  if (isRoleless) return <Navigate to="/guia" replace />;
 
   // Onboarding obrigatório para contas novas (definir password + dados).
   if (profileLoaded && !onboardingCompleted && location.pathname !== '/setup-account') {

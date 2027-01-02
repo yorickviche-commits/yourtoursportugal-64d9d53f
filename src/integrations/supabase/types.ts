@@ -2734,6 +2734,365 @@ export type Database = {
         }
         Relationships: []
       }
+      guide_entries: {
+        Row: {
+          amount_cents: number
+          category: string | null
+          checked_at: string | null
+          checked_by: string | null
+          created_at: string
+          description: string | null
+          doc_number: string | null
+          entry_date: string | null
+          guide_id: string | null
+          id: string
+          kind: string
+          nif: string | null
+          operation_id: string | null
+          ops_effect: Json | null
+          photo_path: string | null
+          service_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          category?: string | null
+          checked_at?: string | null
+          checked_by?: string | null
+          created_at?: string
+          description?: string | null
+          doc_number?: string | null
+          entry_date?: string | null
+          guide_id?: string | null
+          id?: string
+          kind: string
+          nif?: string | null
+          operation_id?: string | null
+          ops_effect?: Json | null
+          photo_path?: string | null
+          service_id: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          category?: string | null
+          checked_at?: string | null
+          checked_by?: string | null
+          created_at?: string
+          description?: string | null
+          doc_number?: string | null
+          entry_date?: string | null
+          guide_id?: string | null
+          id?: string
+          kind?: string
+          nif?: string | null
+          operation_id?: string | null
+          ops_effect?: Json | null
+          photo_path?: string | null
+          service_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_entries_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_entries_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "guide_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guide_service_history: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          field: string
+          id: string
+          new_value: string | null
+          old_value: string | null
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          field: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          service_id: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          field?: string
+          id?: string
+          new_value?: string | null
+          old_value?: string | null
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_service_history_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "guide_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guide_services: {
+        Row: {
+          arrived_at: string | null
+          client_label: string | null
+          created_at: string
+          day_number: number
+          departed_at: string | null
+          duration: string
+          expected_end: string | null
+          fee_cents: number
+          guide_id: string | null
+          id: string
+          is_test: boolean
+          lead_id: string
+          mbway_cents: number
+          note: string | null
+          ok_at: string | null
+          ok_by: string | null
+          pending_changes: NonNullable<Json>
+          pickup_location: string | null
+          pickup_time: string | null
+          programme: NonNullable<Json>
+          service_date: string | null
+          status: string
+          title: string | null
+          updated_at: string
+          updated_by: string | null
+          vehicle: string | null
+          vehicle_kind: string
+          vehicle_pickup_place: string | null
+          vehicle_pickup_time: string | null
+          vehicle_return_place: string | null
+          guide_service_view: Json | null
+        }
+        ComputedFields: "guide_service_view"
+        Insert: {
+          arrived_at?: string | null
+          client_label?: string | null
+          created_at?: string
+          day_number: number
+          departed_at?: string | null
+          duration?: string
+          expected_end?: string | null
+          fee_cents?: number
+          guide_id?: string | null
+          id?: string
+          is_test?: boolean
+          lead_id: string
+          mbway_cents?: number
+          note?: string | null
+          ok_at?: string | null
+          ok_by?: string | null
+          pending_changes?: NonNullable<Json>
+          pickup_location?: string | null
+          pickup_time?: string | null
+          programme?: NonNullable<Json>
+          service_date?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vehicle?: string | null
+          vehicle_kind?: string
+          vehicle_pickup_place?: string | null
+          vehicle_pickup_time?: string | null
+          vehicle_return_place?: string | null
+        }
+        Update: {
+          arrived_at?: string | null
+          client_label?: string | null
+          created_at?: string
+          day_number?: number
+          departed_at?: string | null
+          duration?: string
+          expected_end?: string | null
+          fee_cents?: number
+          guide_id?: string | null
+          id?: string
+          is_test?: boolean
+          lead_id?: string
+          mbway_cents?: number
+          note?: string | null
+          ok_at?: string | null
+          ok_by?: string | null
+          pending_changes?: NonNullable<Json>
+          pickup_location?: string | null
+          pickup_time?: string | null
+          programme?: NonNullable<Json>
+          service_date?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          updated_by?: string | null
+          vehicle?: string | null
+          vehicle_kind?: string
+          vehicle_pickup_place?: string | null
+          vehicle_pickup_time?: string | null
+          vehicle_return_place?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_services_guide_id_fkey"
+            columns: ["guide_id"]
+            isOneToOne: false
+            referencedRelation: "guides"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_services_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guide_services_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "rpt_files"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "guide_services_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_agent_task_queue"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "guide_services_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_lead_economics"
+            referencedColumns: ["lead_id"]
+          },
+          {
+            foreignKeyName: "guide_services_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_lead_outcomes"
+            referencedColumns: ["lead_id"]
+          },
+        ]
+      }
+      guide_vehicle_logs: {
+        Row: {
+          created_by: string | null
+          damage: string | null
+          exterior: string | null
+          fuel: string | null
+          id: string
+          interior: string | null
+          keys: string | null
+          kind: string
+          km: number
+          logged_at: string
+          photos: string[]
+          service_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_by?: string | null
+          damage?: string | null
+          exterior?: string | null
+          fuel?: string | null
+          id?: string
+          interior?: string | null
+          keys?: string | null
+          kind: string
+          km: number
+          logged_at?: string
+          photos?: string[]
+          service_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_by?: string | null
+          damage?: string | null
+          exterior?: string | null
+          fuel?: string | null
+          id?: string
+          interior?: string | null
+          keys?: string | null
+          kind?: string
+          km?: number
+          logged_at?: string
+          photos?: string[]
+          service_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guide_vehicle_logs_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "guide_services"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guides: {
+        Row: {
+          active: boolean
+          billing: string
+          created_at: string
+          created_by: string | null
+          email: string
+          id: string
+          language: string
+          name: string
+          phone: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          billing?: string
+          created_at?: string
+          created_by?: string | null
+          email: string
+          id?: string
+          language?: string
+          name: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          active?: boolean
+          billing?: string
+          created_at?: string
+          created_by?: string | null
+          email?: string
+          id?: string
+          language?: string
+          name?: string
+          phone?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       integration_settings: {
         Row: {
           api_key_ref: string | null
@@ -8862,6 +9221,98 @@ export type Database = {
         Args: { _invite_id: string; _role_code: string; _user_id: string }
         Returns: undefined
       }
+      guide_ack_changes: { Args: { p_service: string }; Returns: undefined }
+      guide_category_pattern: { Args: { p_category: string }; Returns: string }
+      guide_clock: {
+        Args: { p_kind: string; p_service: string }
+        Returns: Json
+      }
+      guide_delete_entry: { Args: { p_entry: string }; Returns: undefined }
+      guide_entry_apply_ops: { Args: { p_entry: string }; Returns: Json }
+      guide_ops_recompute: { Args: { p_op: string }; Returns: undefined }
+      guide_own_service: {
+        Args: { p_service: string }
+        Returns: {
+          arrived_at: string | null
+          client_label: string | null
+          created_at: string
+          day_number: number
+          departed_at: string | null
+          duration: string
+          expected_end: string | null
+          fee_cents: number
+          guide_id: string | null
+          id: string
+          is_test: boolean
+          lead_id: string
+          mbway_cents: number
+          note: string | null
+          ok_at: string | null
+          ok_by: string | null
+          pending_changes: NonNullable<Json>
+          pickup_location: string | null
+          pickup_time: string | null
+          programme: NonNullable<Json>
+          service_date: string | null
+          status: string
+          title: string | null
+          updated_at: string
+          updated_by: string | null
+          vehicle: string | null
+          vehicle_kind: string
+          vehicle_pickup_place: string | null
+          vehicle_pickup_time: string | null
+          vehicle_return_place: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "guide_services"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      guide_portal_data: { Args: Record<PropertyKey, never>; Returns: Json }
+      guide_save_entry: {
+        Args: {
+          p_amount_cents: number
+          p_category: string
+          p_description: string
+          p_doc_number: string
+          p_entry: string
+          p_entry_date: string
+          p_kind: string
+          p_nif: string
+          p_photo_path: string
+          p_service: string
+        }
+        Returns: Json
+      }
+      guide_save_vehicle_log: {
+        Args: {
+          p_damage: string
+          p_exterior: string
+          p_fuel: string
+          p_interior: string
+          p_keys: string
+          p_kind: string
+          p_km: number
+          p_photos: string[]
+          p_service: string
+        }
+        Returns: undefined
+      }
+      guide_service_view: {
+        Args: {
+          s: Omit<
+            Database["public"]["Tables"]["guide_services"]["Row"],
+            Database["public"]["Tables"]["guide_services"]["ComputedFields"]
+          >
+        }
+        Returns: Json
+      }
+      guide_set_language: { Args: { p_language: string }; Returns: undefined }
+      guide_whoami: { Args: Record<PropertyKey, never>; Returns: Json }
+      has_any_role: { Args: { _user_id: string }; Returns: boolean }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -8869,6 +9320,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      is_active_guide: { Args: { _user_id: string }; Returns: boolean }
       is_admin: { Args: { _user_id: string }; Returns: boolean }
       is_agent_user: { Args: { _user_id: string }; Returns: boolean }
       is_chat_relay: { Args: Record<PropertyKey, never>; Returns: boolean }

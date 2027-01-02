@@ -1,5 +1,7 @@
 const DEFAULT_AUTH_REDIRECT = '/leads';
 const POST_AUTH_REDIRECT_KEY = 'postAuthRedirect';
+/** Marca que a entrada com Google começou no Portal do Guia (/guia). */
+export const GUIDE_LOGIN_KEY = 'guideLogin';
 
 export function sanitizeAuthRedirect(value: string | null | undefined): string {
   if (!value || !value.startsWith('/') || value.startsWith('//')) return DEFAULT_AUTH_REDIRECT;
